@@ -1,6 +1,6 @@
 import QRCode from 'qrcode'
 import './styles/screens/ebook-library.css'
-import { connectGrapesDrive, disconnectGrapesDrive, getConnectedGrapesAccount, getGrapesDriveAccessToken, grapesDriveHasFullReadAccess, grapesDriveRequest, isGrapesDriveConnected, onGrapesDriveChange, showGrapesConfirm, navigateEbookScreen } from './ebook/platform.js'
+import { connectDrive as platformConnectDrive, disconnectDrive as platformDisconnectDrive, getConnectedAccount, getAccessToken, hasFullReadAccess, driveRequest as platformDriveRequest, isDriveConnected, onDriveChange, confirm, navigate } from './ebook/platform.js'
 import { messageLabel, validateEpub, validationSummary } from './ebook/epub-validation.js'
 
 
@@ -180,7 +180,7 @@ async function validateEpubForDisplay(file, book, serial = contentLoadSerial) {
   }
 }
 function setUploadState(message, kind = '') { const node = $('#ebook-upload-state'); if (node) { node.textContent = message; node.dataset.kind = kind } }
-function activeLibraryAccount() { return getConnectedGrapesAccount()?.email?.trim().toLocaleLowerCase('en-US') || '' }
+function activeLibraryAccount() { return getConnectedAccount()?.email?.trim().toLocaleLowerCase('en-US') || '' }
 function libraryCacheKey(account) { return `${LIBRARY_CACHE_KEY}${encodeURIComponent(account)}` }
 function resetLibraryCacheMemory() { cachedBooks = []; cachedAt = 0; cachedAccount = '' }
 function saveLibraryCache(books) {
@@ -321,7 +321,7 @@ function handleReaderPairingMessage(event) {
   frame.removeAttribute('srcdoc')
 }
 function renderDriveConnection() {
-  const connected = isGrapesDriveConnected()
+  const connected = isDriveConnected()
   if ((!connected && currentBooks.length) || (cachedAccount && cachedAccount !== activeLibraryAccount())) {
     resetLibraryCacheMemory()
     ebookMetadata = {}
@@ -408,22 +408,22 @@ function normalizeEbookMetadata(payload) {
 async function loadEbookMetadata(folderId) {
   ebookMetadata = {}; ebookMetadataFileId = null
   const query = `'${folderId}' in parents and name = '${metadataFileName()}' and trashed = false`
-  const found = await (await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id)&pageSize=1`)).json()
+  const found = await (await platformDriveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id)&pageSize=1`)).json()
   const file = found.files?.[0]
   if (!file) return
   ebookMetadataFileId = file.id
-  const payload = JSON.parse(await (await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`)).text())
+  const payload = JSON.parse(await (await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`)).text())
   ebookMetadata = normalizeEbookMetadata(payload)
 }
 async function saveEbookMetadata(folderId) {
   const payload = JSON.stringify({ version: 2, updatedAt: new Date().toISOString(), books: ebookMetadata })
   if (ebookMetadataFileId) {
-    await driveRequest(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(ebookMetadataFileId)}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: payload })
+    await platformDriveRequest(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(ebookMetadataFileId)}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: payload })
     return
   }
   const boundary = `grapes-ebook-metadata-${crypto.randomUUID()}`
   const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`, JSON.stringify({ name: metadataFileName(), parents: [folderId], mimeType: 'application/json' }), `\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n`, payload, `\r\n--${boundary}--\r\n`])
-  ebookMetadataFileId = (await (await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body })).json()).id
+  ebookMetadataFileId = (await (await platformDriveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body })).json()).id
 }
 function renderMetadataEditor() {
   const select = $('#ebook-metadata-book'); if (!select) return
@@ -536,7 +536,7 @@ async function grantSelectedEpubAccess() {
   renderMetadataAccess(book)
   setMetadataAccessStatus('A Google fájlválasztó megnyitása…')
   try {
-    const token = getGrapesDriveAccessToken() || await connectGrapesDrive()
+    const token = getAccessToken() || await platformConnectDrive()
     await loadGooglePicker()
     const picked = await pickExistingBook(book, token)
     if (!picked) return setMetadataAccessStatus('A fájlválasztás megszakítva; a szerkesztett adatok megmaradtak.')
@@ -634,7 +634,7 @@ function showCoverBlob(blob) {
 }
 async function loadSavedCoverPreview(bookId, fileId) {
   try {
-    const blob = await (await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`)).blob()
+    const blob = await (await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`)).blob()
     if (bookId !== activeMetadataBookId || pendingCoverBlob || pendingCoverUrl || pendingCoverRemoved) return
     coverObjectUrl = URL.createObjectURL(blob)
     const preview = $('#ebook-metadata-cover-preview')
@@ -644,7 +644,7 @@ async function loadSavedCoverPreview(bookId, fileId) {
 async function selectMetadataBook() {
   const select = $('#ebook-metadata-book')
   const next = select?.value || ''
-  if ((metadataDirty || hasContentChanges()) && next !== activeMetadataBookId && !await showGrapesConfirm({
+  if ((metadataDirty || hasContentChanges()) && next !== activeMetadataBookId && !await confirm({
     title: 'A piszkozat kapaszkodik az ajtófélfába…',
     message: 'Mentetlen módosításaid vannak. Ha másik könyvet választasz, ezek elvesznek — és később hiába nézünk ártatlanul.',
     confirmLabel: 'Igen, válts könyvet',
@@ -773,7 +773,7 @@ async function lookupBookMetadata() {
 }
 
 async function findGoogleBooksMetadata({ title = '', author = '', isbn = '' } = {}) {
-  const token = getGrapesDriveAccessToken()
+  const token = getAccessToken()
   if (!BOOKS_API_KEY && !token) return null
   const searches = isbn ? [`isbn:${isbn}`] : []
   if (title || author) searches.push([title && `intitle:${title}`, author && `inauthor:${author}`].filter(Boolean).join(' '))
@@ -1105,7 +1105,7 @@ async function uploadCoverAsset(folderId, bookId, cover) {
   const extension = cover.mimeType === 'image/png' ? 'png' : 'jpg'
   const boundary = `grapes-cover-${crypto.randomUUID()}`
   const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`, JSON.stringify({ name: `.grapes-cover-${bookId}-${Date.now()}.${extension}`, parents: [folderId], mimeType: cover.mimeType }), `\r\n--${boundary}\r\nContent-Type: ${cover.mimeType}\r\n\r\n`, cover.bytes, `\r\n--${boundary}--\r\n`])
-  const response = await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body })
+  const response = await platformDriveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body })
   return (await response.json()).id
 }
 function sameDriveVersion(left, right) {
@@ -1114,7 +1114,7 @@ function sameDriveVersion(left, right) {
   return left?.modifiedTime === right?.modifiedTime && String(left?.size || '') === String(right?.size || '')
 }
 async function getBookDriveVersion(id) {
-  const response = await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=id,name,size,modifiedTime,md5Checksum,headRevisionId,mimeType,capabilities(canEdit),isAppAuthorized,appProperties`)
+  const response = await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=id,name,size,modifiedTime,md5Checksum,headRevisionId,mimeType,capabilities(canEdit),isAppAuthorized,appProperties`)
   return response.json()
 }
 
@@ -1140,7 +1140,7 @@ function deduplicateOriginalMatches(matches = []) {
 }
 
 async function findGoogleBooksOriginalWorks({ author = '', excludedTitle = '' } = {}) {
-  const token = getGrapesDriveAccessToken()
+  const token = getAccessToken()
   if ((!BOOKS_API_KEY && !token) || !author) return []
   const params = new URLSearchParams({ q: `inauthor:${author}`, printType: 'books', maxResults: '20' })
   if (BOOKS_API_KEY) params.set('key', BOOKS_API_KEY)
@@ -1185,7 +1185,7 @@ async function renameBookOnDrive(book, metadata, requestedName = '') {
   const priorFingerprints = String(book.appProperties?.grapesPrev || '').split(',').filter((value) => /^[a-f0-9]{16}$/.test(value))
   const fingerprints = [...new Set([nameFingerprint(book.name), ...legacyNames.map(nameFingerprint), ...priorFingerprints])].slice(0, 5)
   const compactHistory = fingerprints.join(',')
-  const response = await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(book.id)}?fields=id,name,size,modifiedTime,md5Checksum,headRevisionId,appProperties,isAppAuthorized`, {
+  const response = await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(book.id)}?fields=id,name,size,modifiedTime,md5Checksum,headRevisionId,appProperties,isAppAuthorized`, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: nextName, appProperties: { grapesPrev: compactHistory, grapesPreviousNames: null } }),
   })
@@ -1355,7 +1355,7 @@ async function openContentBook() {
   try {
     const before = await getBookDriveVersion(book.id)
     if (before.isAppAuthorized !== true) throw new Error('A fájlonkénti Drive-hozzáférés már nem aktív.')
-    const blob = await (await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(book.id)}?alt=media`)).blob()
+    const blob = await (await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(book.id)}?alt=media`)).blob()
     const validationPromise = validateEpubForDisplay(blob, book, serial)
     const { openEpubContent } = await import('./ebook/epub-content.js')
     const session = await openEpubContent(blob)
@@ -1509,7 +1509,7 @@ function openBookDetail(id) {
   $('#ebook-metadata-title-heading')?.focus?.()
 }
 async function closeBookDetail({ force = false } = {}) {
-  if (!force && metadataDirty && !await showGrapesConfirm({
+  if (!force && metadataDirty && !await confirm({
     title: 'Máris vissza a polchoz?',
     message: 'A könyv mentetlen módosításai itt maradnak, te viszont nem. Biztosan visszalépsz a könyvtárhoz?',
     confirmLabel: 'Igen, változtatások nélkül',
@@ -1551,7 +1551,7 @@ async function saveMetadata({ catalogOnly = false } = {}) {
   const edited = metadataFromForm()
   const fingerprint = JSON.stringify(edited) + ($('#ebook-metadata-filename-target')?.value || '') + pendingCoverUrl + (pendingCoverBlob?.size || '') + String(pendingCoverRemoved) + coverChangeSerial + (contentEdited ? `:${contentChangeSerial}` : '')
   try {
-    if (epub && !catalogOnly && !partialMetadataSave && !await showGrapesConfirm({
+    if (epub && !catalogOnly && !partialMetadataSave && !await confirm({
       title: 'Az eredeti EPUB most nagyot nyel…',
       message: contentEdited
         ? `A Drive-on lévő eredeti fájlt felülírjuk, és ${contentSession.changeSummary.length} szerkesztési művelet véglegessé válik. Külön másolat nem készül.`
@@ -1561,7 +1561,7 @@ async function saveMetadata({ catalogOnly = false } = {}) {
       danger: true,
       icon: '📕',
     })) return
-    if (pdf && !catalogOnly && !partialMetadataSave && !await showGrapesConfirm({
+    if (pdf && !catalogOnly && !partialMetadataSave && !await confirm({
       title: 'Beleírhatunk a PDF belsejébe?',
       message: 'A Drive-on lévő PDF cím- és szerzőadatai módosulnak; az oldalak tartalma nem. Külön másolat nem készül, mert a Grapes most bátor, de nem vakmerő helyetted.',
       confirmLabel: 'Igen, módosítsd',
@@ -1590,7 +1590,7 @@ async function saveMetadata({ catalogOnly = false } = {}) {
         if (before.capabilities?.canEdit === false) throw new Error('Ehhez az EPUB-hoz nincs szerkesztési jogod a Drive-on.')
         if (before.isAppAuthorized !== true) throw new Error('Ehhez az EPUB-hoz nincs fájlonkénti Grapes-hozzáférés. A teljes Drive-jogot nem kérjük; egyelőre csak a könyvtári adatlap menthető.')
         setStatus('Az EPUB letöltése és ellenőrzése…')
-        const original = await (await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`)).blob()
+        const original = await (await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`)).blob()
         setStatus(contentEdited ? 'A jóváhagyott szöveg-, fejezet- és fontjavítások elkészítése…' : 'Az EPUB metaadatainak és borítójának frissítése…')
         const contentBlob = contentEdited ? await contentSession.buildBlob() : original
         const clearFields = METADATA_FIELDS.filter((field) => Boolean(ebookMetadata[id]?.[field]?.length) && !edited[field]?.length)
@@ -1602,7 +1602,7 @@ async function saveMetadata({ catalogOnly = false } = {}) {
         const preparedContentSession = contentEdited ? await (await import('./ebook/epub-content.js')).openEpubContent(updated) : null
         if (!sameDriveVersion(before, await getBookDriveVersion(id))) throw new Error('Az EPUB-fájl a feldolgozás közben módosult. Nem írtam felül.')
         setStatus('A módosított EPUB feltöltése a Drive-ra…')
-        const response = await driveRequest(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=media&fields=id,size,modifiedTime,md5Checksum,headRevisionId`, { method: 'PATCH', headers: { 'Content-Type': 'application/epub+zip' }, body: updated })
+        const response = await platformDriveRequest(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=media&fields=id,size,modifiedTime,md5Checksum,headRevisionId`, { method: 'PATCH', headers: { 'Content-Type': 'application/epub+zip' }, body: updated })
         const uploaded = await response.json()
         Object.assign(book, uploaded)
         partialMetadataSave = { id, fingerprint, cover, version: uploaded, preparedContentSession, format: 'epub' }
@@ -1617,10 +1617,10 @@ async function saveMetadata({ catalogOnly = false } = {}) {
         if (before.capabilities?.canEdit === false) throw new Error('Ehhez a PDF-hez nincs szerkesztési jogod a Drive-on.')
         if (before.isAppAuthorized !== true) throw new Error('Ehhez a PDF-hez nincs fájlonkénti Grapes-hozzáférés. Egyelőre csak a könyvtári adatlap menthető.')
         setStatus('A PDF letöltése és ellenőrzése…')
-        const original = await (await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`)).blob()
+        const original = await (await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`)).blob()
         const clearFields = METADATA_FIELDS.filter((field) => Boolean(ebookMetadata[id]?.[field]?.length) && !edited[field]?.length)
         const result = await (await loadPdfWriter())(original, edited, { clearFields })
-        if (result.hasSignatures && !await showGrapesConfirm({
+        if (result.hasSignatures && !await confirm({
           title: 'Az aláírás ezt lehet, hogy nem díjazza…',
           message: 'Ez a PDF digitális aláírást tartalmazhat. A metaadat módosítása érvénytelenítheti az aláírást. Biztosan feltöltöd a módosított fájlt?',
           confirmLabel: 'Igen, vállalom',
@@ -1633,7 +1633,7 @@ async function saveMetadata({ catalogOnly = false } = {}) {
         }
         if (!sameDriveVersion(before, await getBookDriveVersion(id))) throw new Error('A PDF-fájl a feldolgozás közben módosult. Nem írtam felül.')
         setStatus('A módosított PDF feltöltése a Drive-ra…')
-        const response = await driveRequest(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=media&fields=id,size,modifiedTime,md5Checksum,headRevisionId`, { method: 'PATCH', headers: { 'Content-Type': 'application/pdf' }, body: result.blob })
+        const response = await platformDriveRequest(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=media&fields=id,size,modifiedTime,md5Checksum,headRevisionId`, { method: 'PATCH', headers: { 'Content-Type': 'application/pdf' }, body: result.blob })
         const uploaded = await response.json()
         Object.assign(book, uploaded)
         partialMetadataSave = { id, fingerprint, cover, version: uploaded, preparedContentSession: null, format: 'pdf' }
@@ -1677,7 +1677,7 @@ async function saveMetadata({ catalogOnly = false } = {}) {
 }
 async function connectDrive() {
   try {
-    await connectGrapesDrive()
+    await platformConnectDrive()
     const connect = $('#ebook-drive-connect')
     if (connect) { connect.textContent = 'Google Drive csatlakoztatva'; connect.disabled = true }
     setStatus('A közös Grapes Drive kapcsolat aktív.', 'success')
@@ -1687,19 +1687,18 @@ async function connectDrive() {
   }
 }
 async function disconnectDrive() {
-  await disconnectGrapesDrive()
+  await platformDisconnectDrive()
   setStatus('A Google Drive kapcsolat leválasztva. A Drive-on lévő fájlok nem változtak.', 'success')
 }
-const driveRequest = grapesDriveRequest
 async function loadEpubWriter() { return (await import('./ebook/epub-metadata.js')).rewriteEpubMetadata }
 async function loadPdfWriter() { return (await import('./ebook/pdf-metadata.js')).rewritePdfMetadata }
-function accessTokenAvailable() { return isGrapesDriveConnected() }
+function accessTokenAvailable() { return isDriveConnected() }
 async function findLibraryFolderIds() {
   const query = `name = '${FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`
   const folderIds = []
   let pageToken = ''
   do {
-    const response = await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(id,name)&pageSize=100&pageToken=${encodeURIComponent(pageToken)}`)
+    const response = await platformDriveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(id,name)&pageSize=100&pageToken=${encodeURIComponent(pageToken)}`)
     const data = await response.json()
     for (const folder of data.files || []) if (folder.id) folderIds.push(folder.id)
     pageToken = data.nextPageToken || ''
@@ -1709,7 +1708,7 @@ async function findLibraryFolderIds() {
 async function ensureLibraryFolder() {
   const folderIds = await findLibraryFolderIds()
   if (folderIds[0]) return folderIds[0]
-  const created=await driveRequest('https://www.googleapis.com/drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:FOLDER_NAME,mimeType:'application/vnd.google-apps.folder'})})
+  const created=await platformDriveRequest('https://www.googleapis.com/drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:FOLDER_NAME,mimeType:'application/vnd.google-apps.folder'})})
   return (await created.json()).id
 }
 async function listFolderChildren(folderId) {
@@ -1717,7 +1716,7 @@ async function listFolderChildren(folderId) {
   const query = `'${folderId}' in parents and trashed = false`
   let pageToken = ''
   do {
-    const response = await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(id,name,size,createdTime,modifiedTime,mimeType,parents,isAppAuthorized,appProperties)&orderBy=modifiedTime desc&pageSize=1000&pageToken=${encodeURIComponent(pageToken)}`)
+    const response = await platformDriveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(id,name,size,createdTime,modifiedTime,mimeType,parents,isAppAuthorized,appProperties)&orderBy=modifiedTime desc&pageSize=1000&pageToken=${encodeURIComponent(pageToken)}`)
     const data = await response.json()
     children.push(...(data.files || []))
     pageToken = data.nextPageToken || ''
@@ -1746,7 +1745,7 @@ async function listAllDriveBooks() {
   const query = "trashed = false and mimeType != 'application/vnd.google-apps.folder'"
   let pageToken = ''
   do {
-    const response = await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(id,name,size,createdTime,modifiedTime,mimeType,parents,isAppAuthorized,appProperties)&orderBy=modifiedTime desc&pageSize=1000&pageToken=${encodeURIComponent(pageToken)}`)
+    const response = await platformDriveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(id,name,size,createdTime,modifiedTime,mimeType,parents,isAppAuthorized,appProperties)&orderBy=modifiedTime desc&pageSize=1000&pageToken=${encodeURIComponent(pageToken)}`)
     const data = await response.json()
     for (const file of data.files || []) if (isDriveBook(file)) books.push(file)
     pageToken = data.nextPageToken || ''
@@ -1762,7 +1761,7 @@ async function getReaderLibraryBooks() {
 }
 async function ensurePublicRead(fileId) {
   try {
-    await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions`, {
+    await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'anyone', role: 'reader', allowFileDiscovery: false }),
@@ -1781,10 +1780,10 @@ async function createReaderMarker(folderId) {
   })
   const boundary = `grapes-reader-${crypto.randomUUID()}`
   const staleQuery = `'${folderId}' in parents and name contains '.grapes-reader-pairing' and trashed = false`
-  const stale = await (await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(staleQuery)}&fields=files(id,name)&pageSize=100`)).json()
+  const stale = await (await platformDriveRequest(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(staleQuery)}&fields=files(id,name)&pageSize=100`)).json()
   for (const file of stale.files || []) {
     if (!INTERNAL_PAIRING_FILE.test(file.name)) continue
-    await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?fields=id,trashed`, {
+    await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?fields=id,trashed`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }),
     })
   }
@@ -1799,7 +1798,7 @@ async function createReaderMarker(folderId) {
     payload,
     `\r\n--${boundary}--\r\n`,
   ])
-  const response = await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+  const response = await platformDriveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
     method: 'POST',
     headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
     body,
@@ -1869,10 +1868,10 @@ async function refreshLibrary({ forceFullScan = false } = {}) {
     const libraryFolder = folderIds[0]
     if (libraryFolder) await loadEbookMetadata(libraryFolder)
     let books = [...new Map(foundBooks.map((file) => [file.id, file])).values()]
-    if (grapesDriveHasFullReadAccess() && cachedBooks.length) books = [...new Map([...books, ...cachedBooks].map((file) => [file.id, file])).values()]
+    if (hasFullReadAccess() && cachedBooks.length) books = [...new Map([...books, ...cachedBooks].map((file) => [file.id, file])).values()]
     renderBooks(books)
     setUploadState(`● ${foundBooks.length} könyv a Grapes mappában`, 'success')
-    if (grapesDriveHasFullReadAccess()) {
+    if (hasFullReadAccess()) {
       const cacheFresh = cachedAt > Date.now() - FULL_SCAN_CACHE_MS
       if (!forceFullScan && cacheFresh) {
         saveLibraryCache(books)
@@ -1898,21 +1897,21 @@ async function uploadBook(file) {
   try {
     const folderId=await ensureLibraryFolder(); const boundary=`grapes-ebook-${crypto.randomUUID()}`
     const body=new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,JSON.stringify({name:file.name,parents:[folderId]}),`\r\n--${boundary}\r\nContent-Type: ${file.type||'application/octet-stream'}\r\n\r\n`,file,`\r\n--${boundary}--\r\n`])
-    const uploadResponse = await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':`multipart/related; boundary=${boundary}`},body})
+    const uploadResponse = await platformDriveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':`multipart/related; boundary=${boundary}`},body})
     const created = await uploadResponse.json()
     if (readerLibraryEnabled() && created.id && isShareableBook(file.name)) await ensurePublicRead(created.id)
     if (await refreshLibrary()) setStatus(`${file.name} hozzáadva a könyvtárhoz.`,'success')
   } catch (error) { setStatus(`A feltöltés nem sikerült. ${error.message}`,'error') }
 }
 async function downloadBook(fileId) {
-  try { const meta=await(await driveRequest(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=name`)).json(); const blob=await(await driveRequest(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`)).blob(); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=meta.name; a.click(); URL.revokeObjectURL(url) } catch { setStatus('A letöltés nem sikerült.','error') }
+  try { const meta=await(await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=name`)).json(); const blob=await(await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`)).blob(); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=meta.name; a.click(); URL.revokeObjectURL(url) } catch { setStatus('A letöltés nem sikerült.','error') }
 }
 async function sendBook(fileId) {
   if (!accessTokenAvailable()) return setStatus('Előbb csatlakoztasd a Google Drive-ot.', 'error')
   if (!TRANSFER_BROKER_URL) return setStatus('Az E-book Transfer broker nincs konfigurálva.', 'error')
   try {
-    const meta = await (await driveRequest(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=name`)).json()
-    await driveRequest(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions`, {
+    const meta = await (await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=name`)).json()
+    await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'anyone', role: 'reader', allowFileDiscovery: false }),
@@ -1975,7 +1974,7 @@ function navigateToEbookOrganizer() {
 }
 async function navigateToEbookLibrary() {
   const dirty = metadataDirty || hasContentChanges()
-  if (dirty && !await showGrapesConfirm({
+  if (dirty && !await confirm({
     title: 'A mentés gomb szerint még nincs vége…',
     message: 'A könyvszerkesztőben mentetlen módosítások vannak. Biztosan visszalépsz a könyvtárhoz nélkülük?',
     confirmLabel: 'Igen, lépj vissza',
@@ -1991,6 +1990,7 @@ async function navigateToEbookLibrary() {
   return true
 }
 export function initEbookLibrary() {
+  window.EbookLibraryNavigation = Object.freeze({ navigateToLibrary: navigateToEbookLibrary })
   import('./ebook-reader-sync.js').then(({ initReaderSync }) => initReaderSync()).catch((error) => console.warn('Az USB-s e-reader modul nem tölthető be:', error))
   const params = new URLSearchParams(window.location.search)
   const directReceiver = params.has('ebook-pair') || params.has('ebook-reader')
@@ -2002,7 +2002,7 @@ export function initEbookLibrary() {
     return
   }
   initialized=true
-  onGrapesDriveChange(renderDriveConnection)
+  onDriveChange(renderDriveConnection)
   $('#ebook-reader-pair-btn')?.addEventListener('click', createReaderPairing)
   $('#ebook-reader-pair-value')?.addEventListener('click', (event) => event.currentTarget.select())
   $('#ebook-drive-connect')?.addEventListener('click',connectDrive)
@@ -2159,7 +2159,7 @@ export function initEbookLibrary() {
     if (event.detail?.from !== 'ebook' || (!metadataDirty && !hasContentChanges()) || $('#ebook-manager-view')?.dataset.ebookMode === 'library') return
     event.preventDefault()
     const target = event.detail?.to
-    showGrapesConfirm({
+    confirm({
       title: 'Elpárolognának a módosítások. Puff.',
       message: 'A könyvszerkesztőben mentetlen módosítások vannak. Biztosan kilépsz ebből a modulból?',
       confirmLabel: 'Igen, kilépek',
@@ -2170,7 +2170,7 @@ export function initEbookLibrary() {
       if (!confirmed || !target) return
       setMetadataDirty(false)
       resetContentState()
-      await navigateEbookScreen(target)
+      await navigate(target)
     })
   })
   window.addEventListener?.('beforeunload', (event) => {
@@ -2181,7 +2181,11 @@ export function initEbookLibrary() {
   const sharedConnected = accessTokenAvailable()
   renderLibraryCache()
   renderDriveConnection()
-  setStatus(sharedConnected ? 'A közös Grapes Drive kapcsolat aktív.' : (CLIENT_ID ? 'A Google Drive-ot a főmenüben vagy itt csatlakoztathatod.' : 'Drive nincs konfigurálva. Állítsd be a VITE_GOOGLE_CLIENT_ID értéket.'), sharedConnected ? 'success' : (CLIENT_ID ? '' : 'error'))
+  const nativeDrive = typeof window.EbookAndroid?.postMessage === 'function'
+  const driveSetupMessage = nativeDrive
+    ? 'A Drive nincs csatlakoztatva. Androidon válassz Google-fiókot, majd engedélyezd a hozzáférést.'
+    : (CLIENT_ID ? 'A Google Drive-ot itt csatlakoztathatod.' : 'Drive nincs konfigurálva. Állítsd be a VITE_EBOOK_STANDALONE_GOOGLE_CLIENT_ID értéket.')
+  setStatus(sharedConnected ? 'A Google Drive kapcsolat aktív.' : driveSetupMessage, sharedConnected ? 'success' : (nativeDrive || CLIENT_ID ? '' : 'error'))
   if (sharedConnected) refreshLibrary()
   if (directReceiver || requestedView === 'library') showEbookManager()
   else showEbookOrganizer()
