@@ -1,0 +1,132 @@
+/* Android WebView-specifikus felülírások az E-book standalone nézethez.
+   Csak akkor töltődik be, ha az #ebook-app elemen rajta van az
+   .ebook-library--android osztály (a MainActivity állítja be). */
+
+.ebook-library--android {
+  /* Biztonságos terület: állapotsor és navigációs sáv */
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Görgetősáv elrejtése mobilon */
+  scrollbar-width: none;
+}
+
+.ebook-library--android::-webkit-scrollbar {
+  display: none;
+}
+
+/* --- Kártya-alapú könyvtár grid --- */
+
+.ebook-library--android .ebook-library__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 16px;
+  padding: 16px;
+}
+
+.ebook-library--android .ebook-library__item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: box-shadow var(--dur-fast) var(--ease-out),
+              transform  var(--dur-fast) var(--ease-out);
+}
+
+.ebook-library--android .ebook-library__item:active {
+  box-shadow: none;
+  transform: scale(.98);
+}
+
+.ebook-library--android .ebook-library__cover {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-hover);
+}
+
+.ebook-library--android .ebook-library__title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  line-height: var(--leading-tight);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.ebook-library--android .ebook-library__author {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* --- Nagyobb érintési célterületek --- */
+
+.ebook-library--android button,
+.ebook-library--android [role="button"] {
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
+}
+
+/* --- Nézetek közötti levegő --- */
+
+.ebook-library--android .ebook-shell-view {
+  padding: 16px 16px calc(80px + env(safe-area-inset-bottom, 0px));
+}
+
+/* --- Szekció fejlécek --- */
+
+.ebook-library--android .ebook-shell-route-intro {
+  margin-bottom: 20px;
+}
+
+.ebook-library--android .ebook-shell-route-intro h1 {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+  margin-bottom: 4px;
+}
+
+.ebook-library--android .ebook-shell-route-intro p {
+  font-size: var(--text-md);
+  color: var(--color-text-muted);
+  line-height: var(--leading-normal);
+}
+
+/* --- Quick-add gomb (Eszközök nézet) --- */
+
+.ebook-library--android .ebook-library__quick-add {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.ebook-library--android .ebook-library__quick-add button {
+  width: 100%;
+  padding: 14px 16px;
+  background: var(--color-accent);
+  color: var(--color-text-inverse);
+  border: 0;
+  border-radius: var(--radius-lg);
+  font: inherit;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ebook-library--android .ebook-library__quick-add button:active {
+  opacity: .88;
+}

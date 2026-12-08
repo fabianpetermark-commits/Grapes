@@ -1,13 +1,14 @@
 .grapes-app-shell {
-  --grapes-page: #F7F5EE;
-  --grapes-surface: #FFFFFF;
-  --grapes-border: #E3DECF;
-  --grapes-text: #2E2A24;
-  --grapes-muted: #756F64;
-  --grapes-primary: #6B8F4E;
-  --grapes-primary-soft: #E8EEDC;
-  --grapes-success: #88B97A;
-  --grapes-copper: #A6734D;
+  --grapes-page:         #F7F3EC;
+  --grapes-surface:      #FFFFFF;
+  --grapes-border:       #DDD8CE;
+  --grapes-text:         #1E1C18;
+  --grapes-muted:        #5C5850;
+  --grapes-primary:      #2D6A4F;
+  --grapes-primary-hover:#245A42;
+  --grapes-primary-soft: #E4EFE9;
+  --grapes-success:      #2D6A4F;
+  --grapes-copper:       #A6734D;
 }
 
 .grapes-app-shell {
@@ -18,14 +19,15 @@
 .grapes-app-header {
   position: sticky;
   top: 0;
+  top: env(safe-area-inset-top, 0px);
   z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 76px;
-  padding: 12px 16px;
-  background: rgba(247, 245, 238, .96);
+  min-height: 64px;
+  padding: 10px 16px;
+  background: rgba(247, 243, 236, .97);
   border-bottom: 1px solid var(--grapes-border);
   backdrop-filter: blur(14px);
 }
@@ -39,10 +41,10 @@
 
 .grapes-brand__logo {
   display: block;
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   object-fit: contain;
-  flex: 0 0 42px;
+  flex: 0 0 38px;
 }
 
 .grapes-brand__names {
@@ -55,35 +57,43 @@
 
 .grapes-brand__wordmark {
   color: var(--grapes-text);
-  font-size: 23px;
+  font-size: 21px;
   font-weight: 780;
   letter-spacing: -.035em;
 }
 
 .grapes-brand__app-name {
-  margin-top: 4px;
+  margin-top: 3px;
   color: var(--grapes-primary);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 650;
   letter-spacing: .01em;
+  text-transform: uppercase;
 }
 
 .grapes-login {
-  min-height: 42px;
-  padding: 0 16px;
+  min-height: 40px;
+  padding: 0 18px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-full);
   background: var(--grapes-primary);
   color: #fff;
   font: inherit;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.grapes-login:hover {
+  background: var(--grapes-primary-hover);
 }
 
 .grapes-login:disabled {
-  opacity: .72;
+  opacity: .6;
 }
+
+/* --- Bottom navigáció --- */
 
 .grapes-bottom-nav {
   position: fixed;
@@ -91,27 +101,29 @@
   inset: auto 0 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  padding: 8px 8px max(8px, env(safe-area-inset-bottom));
-  background: rgba(255, 255, 255, .97);
+  gap: 2px;
+  padding: 6px 8px max(12px, env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, .98);
   border-top: 1px solid var(--grapes-border);
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 -1px 0 var(--grapes-border);
 }
 
 .grapes-bottom-nav button {
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
-  min-height: 54px;
-  padding: 7px 2px;
+  min-height: 56px;
+  padding: 8px 4px;
   border: 0;
   border-radius: 12px;
   background: transparent;
   color: var(--grapes-muted);
   font: inherit;
-  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .grapes-bottom-nav button[aria-current="page"] {
@@ -120,7 +132,7 @@
 }
 
 .grapes-bottom-nav__icon {
-  font-size: 19px;
+  font-size: 20px;
   line-height: 1.1;
 }
 
@@ -129,6 +141,7 @@
   max-width: 100%;
   font-size: 10px;
   font-weight: 700;
+  letter-spacing: .02em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -142,6 +155,7 @@
     padding: 6px;
     border: 1px solid var(--grapes-border);
     border-radius: 16px;
+    box-shadow: none;
   }
 }
 
