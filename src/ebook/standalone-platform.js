@@ -47,6 +47,7 @@ export function createStandaloneEbookPlatform(config) {
   let connecting = null
   let identityPromise = null
   let expiryTimer = null
+  let navigateCallback = null
 
   function clearSession() {
     window.clearTimeout(expiryTimer)
@@ -219,7 +220,7 @@ export function createStandaloneEbookPlatform(config) {
   }
 
   restoreSession()
-  return Object.freeze({
+  return {
     connectDrive,
     disconnectDrive,
     getConnectedAccount,
@@ -230,14 +231,8 @@ export function createStandaloneEbookPlatform(config) {
     onDriveChange(listener) { listeners.add(listener); return () => listeners.delete(listener) },
     confirm({ title = 'Megerősítés', message = '' } = {}) { return Promise.resolve(window.confirm(`${title}\n\n${message}`)) },
     navigate(target) {
-      if (target !== 'ebook') return false
-      const manager = document.querySelector('#ebook-manager-view')
-      if (manager) {
-        manager.dataset.ebookMode = 'library'
-        manager.dataset.ebookTab = 'metadata'
-        manager.scrollTop = 0
-      }
-      return true
+      return typeof navigateCallback === 'function' ? navigateCallback(target) : false
     },
-  })
+    setNavigateCallback(fn) { navigateCallback = typeof fn === 'function' ? fn : null },
+  }
 }

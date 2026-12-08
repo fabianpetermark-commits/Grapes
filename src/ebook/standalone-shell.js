@@ -12,7 +12,7 @@ const NAV_ITEMS = [
  * Adapts the existing standalone E-book DOM to the shared Grapes shell.
  * Feature nodes are moved, never cloned, so their IDs and event listeners stay intact.
  */
-export function mountEbookStandaloneShell({ root = document.querySelector('#ebook-app'), navigateToLibrary = async () => false } = {}) {
+export function mountEbookStandaloneShell({ root = document.querySelector('#ebook-app'), navigateToLibrary = async () => false, platform = null } = {}) {
   if (!root) throw new Error('Az E-book alkalmazás gyökéreleme nem található.')
   if (root.dataset.grapesShellMounted === 'true') return root._grapesEbookShell || null
 
@@ -133,8 +133,21 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
     shell.setLoginState({ signedIn: connected, label: connected ? 'Drive csatlakoztatva' : 'Bejelentkezés' })
   })
 
+  // Köti a platform navigate()-jét a shell route rendszeréhez
+  if (platform && typeof platform.setNavigateCallback === 'function') {
+    platform.setNavigateCallback((target) => {
+      const route = target === 'ebook' ? 'library' : target
+      if (!NAV_ITEMS.some(item => item.id === route)) return false
+      shell.navigate({ mainRoute: route, page: 'root' })
+      return true
+    })
+  }
+
   const originalDestroy = shell.destroy.bind(shell)
   shell.destroy = () => {
+    if (platform && typeof platform.setNavigateCallback === 'function') {
+      platform.setNavigateCallback(null)
+    }
     unsubscribe()
     delete root.dataset.grapesShellMounted
     delete root._grapesEbookShell

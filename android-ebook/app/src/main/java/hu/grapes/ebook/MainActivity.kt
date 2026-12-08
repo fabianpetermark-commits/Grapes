@@ -167,8 +167,20 @@ class MainActivity : ComponentActivity() {
         when (message.optString("method")) {
             "authorizeGoogleDrive" -> authorizeGoogleDrive(args.optBoolean(0, false), requestId)
             "disconnectGoogleDrive" -> disconnectGoogleDrive(args.optString(0), requestId)
+            "navigate" -> handleNavigate(args.optString(0, "library"), requestId)
             else -> sendError(requestId, "Ismeretlen E-book Android-művelet.")
         }
+    }
+
+    private fun handleNavigate(target: String, requestId: String) {
+        val safeTarget = target.replace("\\", "").replace("\"", "").replace("'", "")
+        webView.post {
+            webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('ebook:navigate',{detail:{target:'$safeTarget'}}))",
+                null
+            )
+        }
+        sendResult(requestId, "{}")
     }
 
     private fun authorizeGoogleDrive(fullRead: Boolean, requestId: String) {
