@@ -1,6 +1,7 @@
 // Loaded before the reusable E-book modules. The standalone build has its
 // own browser storage namespace and Drive folder; OAuth/broker values come
 // from build-time environment variables and are never hard-coded here.
+// Updated: világos téma és Android design (2026-12-08)
 const env = import.meta.env || {}
 const appBase = new URL('./', window.location.href).toString()
 
