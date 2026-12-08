@@ -17,7 +17,7 @@ test('shared Grapes app shell implements the approved brand header', async () =>
   assert.match(source, /logoUrl = '\.\/grapes-logo\.svg'/)
   assert.match(css, /\.grapes-brand__wordmark/)
   assert.match(css, /\.grapes-brand__app-name/)
-  assert.match(css, /\.grapes-app-shell\s*\{[\s\S]*--grapes-page:\s*#F7F5EE/)
+  assert.match(css, /\.grapes-app-shell\s*\{[\s\S]*--grapes-page:\s*#F7F3EC/)
   assert.doesNotMatch(css, /^:root\s*\{/m)
   assert.match(logo, /<svg/)
 })
