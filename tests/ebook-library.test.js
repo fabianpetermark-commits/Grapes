@@ -23,6 +23,22 @@ function app(fetch, { connected = true, session = new Map(), local = new Map(), 
   const driveContext = vm.createContext({ window: context.window, document, fetch, env: context.env, Blob, crypto: webcrypto })
   const api = vm.runInContext(driveSource + '\n({ connectGrapesDrive, disconnectGrapesDrive, getConnectedGrapesAccount, getGrapesDriveAccessToken, grapesDriveHasFullReadAccess, grapesDriveRequest, isGrapesDriveConnected, onGrapesDriveChange })', driveContext)
   Object.assign(context, api)
+  // src/ebook-library.js talks to the host through the host-neutral platform
+  // names (its imports are stripped above). Map them onto the Grapes Drive
+  // implementation with late binding, so tests that replace a Grapes-named
+  // function on the context (for example getConnectedGrapesAccount) still take effect.
+  Object.assign(context, {
+    platformConnectDrive: (...args) => context.connectGrapesDrive(...args),
+    platformDisconnectDrive: (...args) => context.disconnectGrapesDrive(...args),
+    getConnectedAccount: (...args) => context.getConnectedGrapesAccount(...args),
+    getAccessToken: (...args) => context.getGrapesDriveAccessToken(...args),
+    hasFullReadAccess: (...args) => context.grapesDriveHasFullReadAccess(...args),
+    platformDriveRequest: (...args) => context.grapesDriveRequest(...args),
+    isDriveConnected: (...args) => context.isGrapesDriveConnected(...args),
+    onDriveChange: (...args) => context.onGrapesDriveChange(...args),
+    confirm: (...args) => context.showGrapesConfirm(...args),
+    navigate: async () => false,
+  })
   vm.runInContext(source + '\nonGrapesDriveChange(renderDriveConnection)', context)
   vm.runInContext('loadEpubWriter = async () => rewriteEpubMetadata', context)
   vm.runInContext('loadPdfWriter = async () => rewritePdfMetadata', context)
