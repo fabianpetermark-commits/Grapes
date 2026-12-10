@@ -46,7 +46,7 @@ test('shared shell exposes login, route and lifecycle integration points', async
 })
 
 
-test('standalone E-Library uses SVG navigation icons and ships its public brand asset', async () => {
+test('standalone E-Library uses SVG navigation icons and embeds its brand asset without copying unrelated public files', async () => {
   const [shell, standalone, vite] = await Promise.all([
     read('src/ui/grapes-app-shell.js'),
     read('src/ebook/standalone-shell.js'),
@@ -56,5 +56,6 @@ test('standalone E-Library uses SVG navigation icons and ships its public brand 
   assert.match(shell, /shellClass = ''/)
   assert.match(standalone, /shellClass: 'grapes-app-shell--ebook'/)
   for (const icon of ['library', 'share', 'reader', 'tools']) assert.ok(standalone.includes(`icon: '${icon}'`))
-  assert.match(vite, /publicDir: 'public'/)
+  assert.match(vite, /publicDir: standaloneBuild \? false : 'public'/)
+  assert.match(standalone, /logoUrl: 'data:image\/svg\+xml,/)
 })
