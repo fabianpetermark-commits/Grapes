@@ -22,6 +22,7 @@ export function createGrapesAppShell({
   onNavigate = () => {},
   mount = document.body,
   manageHistory = true,
+  shellClass = '',
 } = {}) {
   if (!appName?.trim()) throw new TypeError('A Grapes app shell requires an appName.')
   if (!Array.isArray(navItems) || navItems.length !== 4) {
@@ -48,12 +49,37 @@ export function createGrapesAppShell({
   const nav = create('nav', { class: 'grapes-bottom-nav', ariaLabel: 'Fő navigáció' })
   const buttons = new Map()
   for (const item of navItems) {
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    icon.setAttribute('class', 'grapes-bottom-nav__icon')
+    icon.setAttribute('viewBox', '0 0 24 24')
+    icon.setAttribute('aria-hidden', 'true')
+    icon.setAttribute('fill', 'none')
+    icon.setAttribute('stroke', 'currentColor')
+    icon.setAttribute('stroke-width', '1.8')
+    icon.setAttribute('stroke-linecap', 'round')
+    icon.setAttribute('stroke-linejoin', 'round')
+    const iconPaths = {
+      library: ['M4 5.5h16v13H4z', 'M8 5.5v13', 'M11 9h6', 'M11 13h6'],
+      share: ['M12 16V4', 'm7 9 5-5 5 5', 'M5 14v5h14v-5'],
+      reader: ['M5 3.5h14v17H5z', 'M8 7h8', 'M8 11h8', 'M8 15h5'],
+      settings: ['M4 7h16', 'M4 17h16', 'M9 7v0', 'M15 17v0', 'M9 4v6', 'M15 14v6'],
+    }
+    const iconNode = iconPaths[item.icon]?.length ? icon : create('span', {
+      class: 'grapes-bottom-nav__icon',
+      ariaHidden: 'true',
+      textContent: item.icon || item.glyph || '•',
+    })
+    for (const d of iconPaths[item.icon] || []) {
+      const pathNode = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      pathNode.setAttribute('d', d)
+      icon.append(pathNode)
+    }
     const button = create('button', {
       type: 'button',
       dataset: { route: item.id },
       ariaLabel: item.label,
     }, [
-      create('span', { class: 'grapes-bottom-nav__icon', ariaHidden: 'true', textContent: item.icon || item.glyph || '•' }),
+      iconNode,
       create('span', { class: 'grapes-bottom-nav__label', textContent: item.label }),
     ])
     button.addEventListener('click', () => navigate({ mainRoute: item.id, page: 'root' }))
@@ -61,7 +87,7 @@ export function createGrapesAppShell({
     buttons.set(item.id, button)
   }
 
-  const frame = create('div', { class: 'grapes-app-shell' }, [header, nav])
+  const frame = create('div', { class: `grapes-app-shell${shellClass ? ` ${shellClass}` : ''}` }, [header, nav])
   mount.append(frame)
 
   let currentRoute = { ...initialRoute }

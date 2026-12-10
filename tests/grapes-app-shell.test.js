@@ -44,3 +44,31 @@ test('shared shell exposes login, route and lifecycle integration points', async
   assert.match(source, /setLoginState/)
   assert.match(source, /destroy\(\)/)
 })
+
+
+test('standalone E-Library uses SVG navigation icons and embeds its brand asset without copying unrelated public files', async () => {
+  const [shell, standalone, vite] = await Promise.all([
+    read('src/ui/grapes-app-shell.js'),
+    read('src/ebook/standalone-shell.js'),
+    read('vite.config.js'),
+  ])
+  assert.match(shell, /createElementNS\('http:\/\/www\.w3\.org\/2000\/svg'/)
+  assert.match(shell, /shellClass = ''/)
+  assert.match(standalone, /shellClass: 'grapes-app-shell--ebook'/)
+  for (const icon of ['library', 'share', 'reader', 'settings']) assert.ok(standalone.includes(`icon: '${icon}'`))
+  assert.match(vite, /publicDir: standaloneBuild \? false : 'public'/)
+  assert.match(standalone, /logoUrl: 'data:image\/svg\+xml,/)
+})
+
+
+test('standalone E-Library keeps the raw document hidden until the shared shell mounts', async () => {
+  const [html, entry] = await Promise.all([
+    read('ebook.html'),
+    read('src/ebook-standalone.js'),
+  ])
+  assert.match(html, /id="ebook-app" class="ebook-library ebook-app--booting"/)
+  assert.match(html, /#ebook-app\.ebook-app--booting\s*\{\s*visibility:\s*hidden;/)
+  assert.match(entry, /mountEbookStandaloneShell\([\s\S]*?\)\s*\n\}\s*catch/)
+  assert.match(entry, /finally\s*\{\s*appRoot\?\.classList\.remove\('ebook-app--booting'\)/)
+  assert.match(entry, /appRoot\?\.classList\.add\('ebook-app--boot-error'\)/)
+})
