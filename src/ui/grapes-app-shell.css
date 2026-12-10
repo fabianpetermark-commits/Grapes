@@ -1,0 +1,167 @@
+.grapes-app-shell {
+  --grapes-page:         #F7F3EC;
+  --grapes-surface:      #FFFFFF;
+  --grapes-border:       #DDD8CE;
+  --grapes-text:         #1E1C18;
+  --grapes-muted:        #5C5850;
+  --grapes-primary:      #2D6A4F;
+  --grapes-primary-hover:#245A42;
+  --grapes-primary-soft: #E4EFE9;
+  --grapes-success:      #2D6A4F;
+  --grapes-copper:       #A6734D;
+}
+
+.grapes-app-shell {
+  color: var(--grapes-text);
+  background: var(--grapes-page);
+}
+
+.grapes-app-header {
+  position: sticky;
+  top: 0;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 16px;
+  background: rgba(247, 243, 236, .97);
+  border-bottom: 1px solid var(--grapes-border);
+  backdrop-filter: blur(14px);
+}
+
+.grapes-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.grapes-brand__logo {
+  display: block;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  flex: 0 0 38px;
+}
+
+.grapes-brand__names {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.05;
+}
+
+.grapes-brand__wordmark {
+  color: var(--grapes-text);
+  font-size: 21px;
+  font-weight: 780;
+  letter-spacing: -.035em;
+}
+
+.grapes-brand__app-name {
+  margin-top: 3px;
+  color: var(--grapes-primary);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+}
+
+.grapes-login {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--grapes-primary);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.grapes-login:hover {
+  background: var(--grapes-primary-hover);
+}
+
+.grapes-login:disabled {
+  opacity: .6;
+}
+
+/* --- Bottom navigáció --- */
+
+.grapes-bottom-nav {
+  position: fixed;
+  z-index: 30;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 6px 8px max(12px, env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, .98);
+  border-top: 1px solid var(--grapes-border);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 -1px 0 var(--grapes-border);
+}
+
+.grapes-bottom-nav button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--grapes-muted);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.grapes-bottom-nav button[aria-current="page"] {
+  background: var(--grapes-primary-soft);
+  color: var(--grapes-primary);
+}
+
+.grapes-bottom-nav__icon {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.grapes-bottom-nav__label {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 720px) {
+  .grapes-bottom-nav {
+    position: sticky;
+    inset: auto;
+    max-width: 760px;
+    margin: 12px auto;
+    padding: 6px;
+    border: 1px solid var(--grapes-border);
+    border-radius: 16px;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .grapes-bottom-nav button,
+  .grapes-login {
+    transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+  }
+}
