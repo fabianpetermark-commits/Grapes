@@ -2,10 +2,10 @@ import { createGrapesAppShell } from '../ui/grapes-app-shell.js'
 import { isDriveConnected, onDriveChange } from './platform.js'
 
 const NAV_ITEMS = [
-  { id: 'library', label: 'Könyvtár', icon: '▤' },
-  { id: 'share', label: 'Megosztás', icon: '↗' },
-  { id: 'reader', label: 'Olvasó', icon: '▣' },
-  { id: 'tools', label: 'Eszközök', icon: '⚙' },
+  { id: 'library', label: 'Könyvtár', icon: 'library' },
+  { id: 'share', label: 'Megosztás', icon: 'share' },
+  { id: 'reader', label: 'Olvasó', icon: 'reader' },
+  { id: 'tools', label: 'Eszközök', icon: 'tools' },
 ]
 
 /**
@@ -119,6 +119,7 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
 
   shell = createGrapesAppShell({
     appName: 'E-Library',
+    shellClass: 'grapes-app-shell--ebook',
     navItems: NAV_ITEMS,
     initialRoute: { mainRoute: new URLSearchParams(window.location.search).has('ebook-pair') || new URLSearchParams(window.location.search).has('ebook-reader') ? 'reader' : 'library', page: 'root' },
     mount: root,
