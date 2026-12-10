@@ -55,7 +55,7 @@ test('standalone E-Library uses SVG navigation icons and embeds its brand asset 
   assert.match(shell, /createElementNS\('http:\/\/www\.w3\.org\/2000\/svg'/)
   assert.match(shell, /shellClass = ''/)
   assert.match(standalone, /shellClass: 'grapes-app-shell--ebook'/)
-  for (const icon of ['library', 'share', 'reader', 'tools']) assert.ok(standalone.includes(`icon: '${icon}'`))
+  for (const icon of ['library', 'share', 'reader', 'settings']) assert.ok(standalone.includes(`icon: '${icon}'`))
   assert.match(vite, /publicDir: standaloneBuild \? false : 'public'/)
   assert.match(standalone, /logoUrl: 'data:image\/svg\+xml,/)
 })
