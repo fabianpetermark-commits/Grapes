@@ -5,7 +5,7 @@ const NAV_ITEMS = [
   { id: 'library', label: 'Könyvtár', icon: 'library' },
   { id: 'share', label: 'Megosztás', icon: 'share' },
   { id: 'reader', label: 'Olvasó', icon: 'reader' },
-  { id: 'tools', label: 'Eszközök', icon: 'tools' },
+  { id: 'tools', label: 'Beállítások', icon: 'settings' },
 ]
 
 /**
@@ -20,14 +20,13 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
   const toolbar = root.querySelector('#ebook-toolbar')
   const hero = manager?.querySelector('.ebook-library__hero')
   const status = manager?.querySelector('#ebook-status')
-  const quickAdd = manager?.querySelector('.ebook-library__quick-add')
   const grid = manager?.querySelector('.ebook-library__grid')
   const libraryPanel = grid?.querySelector(':scope > section[aria-labelledby="ebook-list-title"]')
   const readerPanel = manager?.querySelector('#ebook-reader-aside')
   const metadataPanel = manager?.querySelector('#ebook-metadata-panel')
   const receiverPanel = manager?.querySelector('#ebook-receiver-panel')
 
-  if (!manager || !hero || !quickAdd || !libraryPanel || !readerPanel || !metadataPanel || !receiverPanel) {
+  if (!manager || !hero || !libraryPanel || !readerPanel || !metadataPanel || !receiverPanel) {
     throw new Error('Az E-Library DOM-szerződése hiányos; a közös navigáció nem indítható el.')
   }
 
@@ -53,7 +52,7 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
     library: ['Saját könyvtár', 'Könyvtár'],
     share: ['Könyvek megosztása', 'Válaszd ki a könyvet, amelyet QR-kóddal vagy átvételi kóddal szeretnél továbbítani.'],
     reader: ['Olvasó és átvétel', 'Könyvek átvétele párosítási kóddal, illetve támogatott asztali böngészőben USB-s szinkronizálás.'],
-    tools: ['Eszközök', 'Feltöltés, Google Drive-kapcsolat és könyvtárkezelési műveletek.'],
+    tools: ['Beállítások', 'Az alkalmazás beállításai.'],
   }
   const routeIntro = document.createElement('div')
   routeIntro.className = 'ebook-shell-route-intro'
@@ -62,9 +61,9 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
   routeIntro.append(routeTitle, routeDescription)
 
   const place = (node, route) => { if (node) views.get(route).append(node) }
-  place(hero, 'tools')
-  place(status, 'tools')
-  place(quickAdd, 'tools')
+  hero?.remove()
+  status?.remove()
+  manager.querySelector('.ebook-library__quick-add')?.remove()
   place(libraryPanel, 'library')
   place(metadataPanel, 'library')
   place(receiverPanel, 'reader')
@@ -114,7 +113,12 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
       const editor = manager.dataset.ebookMode === 'organizer'
       if (!editor) views.get('library').prepend(libraryPanel)
     }
-    if (nextRoute === 'tools') views.get('tools').prepend(hero, status, quickAdd)
+    if (nextRoute === 'tools') {
+      const heading = headings.tools
+      routeTitle.textContent = heading[0]
+      routeDescription.textContent = heading[1]
+      views.get('tools').prepend(routeIntro)
+    }
   }
 
   shell = createGrapesAppShell({
