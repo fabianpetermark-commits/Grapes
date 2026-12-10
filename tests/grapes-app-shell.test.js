@@ -59,3 +59,16 @@ test('standalone E-Library uses SVG navigation icons and embeds its brand asset 
   assert.match(vite, /publicDir: standaloneBuild \? false : 'public'/)
   assert.match(standalone, /logoUrl: 'data:image\/svg\+xml,/)
 })
+
+
+test('standalone E-Library keeps the raw document hidden until the shared shell mounts', async () => {
+  const [html, entry] = await Promise.all([
+    read('ebook.html'),
+    read('src/ebook-standalone.js'),
+  ])
+  assert.match(html, /id="ebook-app" class="ebook-library ebook-app--booting"/)
+  assert.match(html, /#ebook-app\.ebook-app--booting\s*\{\s*visibility:\s*hidden;/)
+  assert.match(entry, /mountEbookStandaloneShell\([\s\S]*?\)\s*\n\}\s*catch/)
+  assert.match(entry, /finally\s*\{\s*appRoot\?\.classList\.remove\('ebook-app--booting'\)/)
+  assert.match(entry, /appRoot\?\.classList\.add\('ebook-app--boot-error'\)/)
+})
