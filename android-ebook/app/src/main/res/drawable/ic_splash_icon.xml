@@ -8,8 +8,8 @@
     <group
         android:pivotX="54"
         android:pivotY="54"
-        android:scaleX="0.6"
-        android:scaleY="0.6">
+        android:scaleX="0.76"
+        android:scaleY="0.76">
         <!-- Könyv bal lapja -->
         <path
             android:fillColor="#2D6A4F"
