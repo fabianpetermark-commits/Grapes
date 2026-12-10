@@ -6,9 +6,13 @@
   <meta name="theme-color" content="#111827">
   <title>E-book Könyvtár</title>
   <meta name="description" content="Önálló e-book könyvtár, metaadat- és EPUB-szerkesztő, valamint e-reader szinkronizáció.">
+  <style>
+    html, body { min-height: 100%; margin: 0; background: #f7f3ec; }
+    #ebook-app.ebook-app--booting { visibility: hidden; }
+  </style>
 </head>
 <body>
-  <div id="ebook-app" class="ebook-library">
+  <div id="ebook-app" class="ebook-library ebook-app--booting">
       <header class="toolbar" id="ebook-toolbar">
         <div class="toolbar__brand">
           <span class="toolbar__brand-name">E-book</span>
