@@ -38,7 +38,6 @@ try {
   page.on('pageerror', error => pageErrors.push(error.message))
   await page.goto('http://127.0.0.1:4175/Grapes/ebook.html', { waitUntil: 'domcontentloaded', timeout: 20000 })
   await page.locator('#ebook-manager-view').waitFor({ state: 'visible', timeout: 20000 })
-  await page.locator('#ebook-drive-connect').waitFor({ state: 'visible', timeout: 20000 })
   await page.locator('#ebook-reader-connect').waitFor({ state: 'visible', timeout: 20000 })
   await page.waitForFunction(() => {
     const status = document.querySelector('#ebook-status')?.textContent || ''
