@@ -20,13 +20,14 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
   const toolbar = root.querySelector('#ebook-toolbar')
   const hero = manager?.querySelector('.ebook-library__hero')
   const status = manager?.querySelector('#ebook-status')
+  const quickAdd = manager?.querySelector('.ebook-library__quick-add')
   const grid = manager?.querySelector('.ebook-library__grid')
   const libraryPanel = grid?.querySelector(':scope > section[aria-labelledby="ebook-list-title"]')
   const readerPanel = manager?.querySelector('#ebook-reader-aside')
   const metadataPanel = manager?.querySelector('#ebook-metadata-panel')
   const receiverPanel = manager?.querySelector('#ebook-receiver-panel')
 
-  if (!manager || !hero || !libraryPanel || !readerPanel || !metadataPanel || !receiverPanel) {
+  if (!manager || !hero || !status || !quickAdd || !libraryPanel || !readerPanel || !metadataPanel || !receiverPanel) {
     throw new Error('Az E-Library DOM-szerződése hiányos; a közös navigáció nem indítható el.')
   }
 
@@ -102,7 +103,6 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
     }
     if (nextRoute === 'reader') {
       receiverPanel.hidden = false
-      const isAndroid = root.classList.contains('ebook-library--android')
     }
     if (nextRoute === 'library') {
       const editor = manager.dataset.ebookMode === 'organizer'
