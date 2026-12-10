@@ -51,7 +51,7 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
   const headings = {
     library: ['Saját könyvtár', 'Könyvtár'],
     share: ['Könyvek megosztása', 'Válaszd ki a könyvet, amelyet QR-kóddal vagy átvételi kóddal szeretnél továbbítani.'],
-    reader: ['Olvasó és átvétel', 'Könyvek átvétele párosítási kóddal, illetve támogatott asztali böngészőben USB-s szinkronizálás.'],
+    reader: ['Olvasó és átvétel', 'Könyvek átvétele párosítási kóddal.'],
     tools: ['Beállítások', 'Az alkalmazás beállításai.'],
   }
   const routeIntro = document.createElement('div')
@@ -61,9 +61,11 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
   routeIntro.append(routeTitle, routeDescription)
 
   const place = (node, route) => { if (node) views.get(route).append(node) }
-  hero?.remove()
-  status?.remove()
-  manager.querySelector('.ebook-library__quick-add')?.remove()
+  place(hero, 'library')
+  place(status, 'library')
+  place(quickAdd, 'library')
+  quickAdd.querySelector('.ebook-library__quick-group--usb')?.remove()
+  readerPanel.querySelector('.ebook-library__reader-sync')?.remove()
   place(libraryPanel, 'library')
   place(metadataPanel, 'library')
   place(receiverPanel, 'reader')
@@ -101,13 +103,6 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
     if (nextRoute === 'reader') {
       receiverPanel.hidden = false
       const isAndroid = root.classList.contains('ebook-library--android')
-      const sync = readerPanel.querySelector('.ebook-library__reader-sync')
-      if (sync) sync.hidden = isAndroid
-      const support = readerPanel.querySelector('#ebook-reader-support')
-      if (support && isAndroid) {
-        support.hidden = false
-        support.textContent = 'Az USB-s könyvtárszinkron Android WebView alatt nem támogatott. Használd a párosítási kódos átvételt.'
-      }
     }
     if (nextRoute === 'library') {
       const editor = manager.dataset.ebookMode === 'organizer'
