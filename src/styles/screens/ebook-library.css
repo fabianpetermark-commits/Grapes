@@ -445,3 +445,36 @@
   .ebook-library--android #ebook-reader-aside { padding: 15px; }
   .ebook-library--android .ebook-library__reader-sync { padding: 15px; }
 }
+
+/* Android E-Library: the reader receiver is an in-app screen, not a modal. */
+.ebook-library--android .ebook-library__receiver {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: block;
+  padding: 0;
+  background: transparent;
+}
+.ebook-library--android .ebook-library__receiver[hidden] {
+  display: none !important;
+}
+.ebook-library--android .ebook-library__receiver .ebook-library__transfer-card {
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  padding: 22px;
+  border-radius: 16px;
+  box-shadow: none;
+  text-align: left;
+}
+.ebook-library--android .ebook-library__receiver .ebook-library__eyebrow,
+.ebook-library--android .ebook-library__receiver h2 {
+  text-align: left;
+}
+.ebook-library--android .ebook-library__receiver .field__label {
+  display: block;
+  margin-top: 18px;
+}
+.ebook-library--android .ebook-library__receiver .btn {
+  width: 100%;
+}
