@@ -64,6 +64,11 @@ export function createGrapesAppShell({
       reader: ['M5 3.5h14v17H5z', 'M8 7h8', 'M8 11h8', 'M8 15h5'],
       tools: ['M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z', 'M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 1.7-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-2.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L8 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6.7v-2.4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L8 8.6l1.7-1.7.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h2.4v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.7 1.7-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2V14h-.2a1.7 1.7 0 0 0-1.5 1Z']
     }
+    const iconNode = iconPaths[item.icon]?.length ? icon : create('span', {
+      class: 'grapes-bottom-nav__icon',
+      ariaHidden: 'true',
+      textContent: item.icon || item.glyph || '•',
+    })
     for (const d of iconPaths[item.icon] || []) {
       const pathNode = document.createElementNS('http://www.w3.org/2000/svg', 'path')
       pathNode.setAttribute('d', d)
@@ -74,7 +79,7 @@ export function createGrapesAppShell({
       dataset: { route: item.id },
       ariaLabel: item.label,
     }, [
-      icon,
+      iconNode,
       create('span', { class: 'grapes-bottom-nav__label', textContent: item.label }),
     ])
     button.addEventListener('click', () => navigate({ mainRoute: item.id, page: 'root' }))
