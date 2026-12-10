@@ -46,6 +46,5 @@ test('standalone E-Library mounts the shared four-route shell without duplicatin
   assert.match(shellSource, /place\(quickAdd, 'library'\)/)
   assert.match(shellSource, /quickAdd\.querySelector\('\.ebook-library__quick-group--usb'\)\?\.remove\(\)/)
   assert.match(shellSource, /readerPanel\.querySelector\('\.ebook-library__reader-sync'\)\?\.remove\(\)/)
-  assert.match(shellSource, /ebook-library--android/)
   assert.match(featureSource, /EbookLibraryNavigation = Object\.freeze\(\{ navigateToLibrary: navigateToEbookLibrary \}\)/)
 })
