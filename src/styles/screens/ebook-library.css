@@ -260,3 +260,87 @@
 @media (max-width: 640px) {
   .ebook-shell-views { padding: 18px 14px calc(88px + env(safe-area-inset-bottom)); }
 }
+
+
+/* Android E-Library: compact, book-like mobile surfaces. */
+.ebook-library--android .ebook-shell-views {
+  width: min(920px, 100%);
+  padding: 22px 20px calc(92px + env(safe-area-inset-bottom));
+}
+.ebook-library--android .ebook-shell-view { gap: 16px; }
+.ebook-library--android .ebook-shell-route-intro h1 {
+  font-size: clamp(24px, 5vw, 30px);
+  letter-spacing: -.035em;
+}
+.ebook-library--android .ebook-shell-route-intro p {
+  max-width: 54ch;
+  line-height: 1.55;
+}
+.ebook-library--android .ebook-library__panel {
+  border-radius: 18px;
+  box-shadow: 0 3px 14px rgba(42, 48, 39, .045);
+}
+.ebook-library--android .ebook-library__panel-head {
+  min-height: 62px;
+  padding: 17px 20px;
+}
+.ebook-library--android .ebook-library__panel-head h2 {
+  font-size: 18px;
+  letter-spacing: -.02em;
+}
+.ebook-library--android .ebook-library__empty {
+  min-height: 132px;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  padding: 28px 20px;
+  line-height: 1.5;
+}
+.ebook-library--android .ebook-library__quick-add {
+  border-radius: 18px;
+  padding: 18px;
+}
+.ebook-library--android .ebook-library__quick-add-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+.ebook-library--android .ebook-library__quick-add-heading h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.ebook-library--android .ebook-library__quick-add-actions {
+  gap: 10px;
+}
+.ebook-library--android .ebook-library__quick-group--pair {
+  gap: 10px;
+}
+.ebook-library--android .ebook-library__quick-add .btn {
+  min-height: 48px;
+  border-radius: 12px;
+}
+.ebook-library--android .ebook-library__status {
+  border-radius: 14px;
+  line-height: 1.5;
+}
+.ebook-library--android .ebook-library__book {
+  padding: 15px 18px;
+}
+@media (max-width: 640px) {
+  .ebook-library--android .ebook-shell-views {
+    padding: 18px 14px calc(88px + env(safe-area-inset-bottom));
+  }
+  .ebook-library--android .ebook-shell-route-intro { margin-bottom: 2px; }
+  .ebook-library--android .ebook-library__quick-add { padding: 15px; }
+  .ebook-library--android .ebook-library__quick-group--pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ebook-library--android .ebook-library__quick-add .btn {
+    min-height: 50px;
+  }
+  .ebook-library--android .ebook-library__panel-head {
+    padding-inline: 17px;
+  }
+}
