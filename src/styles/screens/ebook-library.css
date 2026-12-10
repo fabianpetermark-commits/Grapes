@@ -344,3 +344,104 @@
     padding-inline: 17px;
   }
 }
+
+
+/* Second Android visual pass: library empty state and reader landing panel. */
+.ebook-library--android .ebook-library__panel {
+  border-color: #e4e3dc;
+  background: #fffefa;
+  box-shadow: 0 5px 18px rgba(34, 45, 37, .055);
+}
+.ebook-library--android .ebook-library__panel-head {
+  background: linear-gradient(180deg, #fffefa, #fbfaf5);
+}
+.ebook-library--android .ebook-library__empty {
+  position: relative;
+  min-height: 190px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 26px 22px;
+  color: #777a72;
+  font-size: 14px;
+}
+.ebook-library--android .ebook-library__empty::before {
+  content: '';
+  display: block;
+  width: 42px;
+  height: 52px;
+  margin-bottom: 4px;
+  border: 1.5px solid #9bb9a8;
+  border-radius: 5px 9px 9px 5px;
+  background:
+    linear-gradient(#7eaa91, #7eaa91) 9px 14px / 22px 2px no-repeat,
+    linear-gradient(#7eaa91, #7eaa91) 9px 22px / 22px 2px no-repeat,
+    linear-gradient(#7eaa91, #7eaa91) 9px 30px / 16px 2px no-repeat,
+    linear-gradient(90deg, #e6f0e9 0 48%, #f8fbf8 48% 100%);
+  box-shadow: 3px 3px 0 #edf3ee;
+}
+.ebook-library--android .ebook-library__reader-setup {
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ebook-library--android #ebook-reader-aside {
+  padding: 20px;
+}
+.ebook-library--android .ebook-library__reader-sync {
+  gap: 12px;
+  margin: 0;
+  padding: 18px;
+  border-color: #e1e9e2;
+  border-radius: 16px;
+  background: #f7faf6;
+  color: #28372e;
+}
+.ebook-library--android .ebook-library__reader-sync h3 {
+  margin: 0;
+  color: #244e3b;
+  font-size: 17px;
+  letter-spacing: -.02em;
+}
+.ebook-library--android .ebook-library__reader-sync > p {
+  margin: 0;
+  color: #69756d;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.ebook-library--android .ebook-library__reader-sync .btn {
+  min-height: 48px;
+  border-radius: 12px;
+}
+.ebook-library--android .ebook-library__support {
+  padding: 11px 12px;
+  border: 1px solid #e4dfcf;
+  border-radius: 10px;
+  background: #fffaf0;
+  color: #75633c !important;
+}
+.ebook-library--android .ebook-library__reader-link {
+  margin: 0;
+  padding: 13px 14px;
+  border: 1px solid #e7e5dd;
+  border-radius: 12px;
+  background: #fffefa;
+  color: #777a72;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ebook-library--android .ebook-library__reader-sync-success {
+  border-radius: 14px;
+}
+.ebook-library--android .ebook-library__status {
+  padding: 13px 15px;
+  border-radius: 13px;
+  background: #fffefa;
+}
+@media (max-width: 640px) {
+  .ebook-library--android .ebook-library__empty { min-height: 164px; }
+  .ebook-library--android #ebook-reader-aside { padding: 15px; }
+  .ebook-library--android .ebook-library__reader-sync { padding: 15px; }
+}
