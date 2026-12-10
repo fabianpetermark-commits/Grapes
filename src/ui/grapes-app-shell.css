@@ -165,3 +165,60 @@
     transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
   }
 }
+
+
+/* Standalone E-Library visual refinement */
+.grapes-app-shell--ebook .grapes-app-header {
+  min-height: 72px;
+  padding: 10px 20px;
+}
+.grapes-app-shell--ebook .grapes-brand { gap: 12px; }
+.grapes-app-shell--ebook .grapes-brand__logo {
+  width: 42px;
+  height: 42px;
+  flex-basis: 42px;
+  padding: 3px;
+  border-radius: 11px;
+  background: #fff;
+}
+.grapes-app-shell--ebook .grapes-brand__wordmark {
+  font-size: 22px;
+  letter-spacing: -.045em;
+}
+.grapes-app-shell--ebook .grapes-brand__app-name {
+  font-size: 10px;
+  letter-spacing: .09em;
+}
+.grapes-app-shell--ebook .grapes-login {
+  min-height: 42px;
+  padding-inline: 20px;
+  box-shadow: 0 2px 7px rgba(29, 67, 50, .12);
+}
+.grapes-app-shell--ebook .grapes-bottom-nav {
+  gap: 5px;
+  padding: 7px 10px max(9px, env(safe-area-inset-bottom));
+}
+.grapes-app-shell--ebook .grapes-bottom-nav button {
+  min-height: 62px;
+  gap: 3px;
+  border-radius: 15px;
+}
+.grapes-app-shell--ebook .grapes-bottom-nav__icon {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+.grapes-app-shell--ebook .grapes-bottom-nav__label {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.grapes-app-shell--ebook .grapes-bottom-nav button[aria-current="page"] {
+  background: #e4efe9;
+  box-shadow: inset 0 0 0 1px rgba(45, 106, 79, .06);
+}
+@media (min-width: 720px) {
+  .grapes-app-shell--ebook .grapes-bottom-nav {
+    max-width: 680px;
+  }
+}
