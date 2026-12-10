@@ -44,3 +44,17 @@ test('shared shell exposes login, route and lifecycle integration points', async
   assert.match(source, /setLoginState/)
   assert.match(source, /destroy\(\)/)
 })
+
+
+test('standalone E-Library uses SVG navigation icons and ships its public brand asset', async () => {
+  const [shell, standalone, vite] = await Promise.all([
+    read('src/ui/grapes-app-shell.js'),
+    read('src/ebook/standalone-shell.js'),
+    read('vite.config.js'),
+  ])
+  assert.match(shell, /createElementNS\('http:\/\/www\.w3\.org\/2000\/svg'/)
+  assert.match(shell, /shellClass = ''/)
+  assert.match(standalone, /shellClass: 'grapes-app-shell--ebook'/)
+  for (const icon of ['library', 'share', 'reader', 'tools']) assert.ok(standalone.includes(`icon: '${icon}'`))
+  assert.match(vite, /publicDir: 'public'/)
+})
