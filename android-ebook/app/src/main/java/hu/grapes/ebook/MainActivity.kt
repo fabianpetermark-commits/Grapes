@@ -15,6 +15,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -38,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private val googleAuthorization by lazy { Identity.getAuthorizationClient(this) }
     private var pendingAuthorizationRequestId: String? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private var webViewReady = false
 
     private val authorizationLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -66,10 +68,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         configureWebView()
         setContentView(webView)
         if (savedInstanceState == null) webView.loadUrl(APP_URL)
+        splashScreen.setKeepOnScreenCondition { !webViewReady }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -120,6 +124,10 @@ class MainActivity : ComponentActivity() {
                             .onFailure { Toast.makeText(this@MainActivity, "A hivatkozás nem nyitható meg.", Toast.LENGTH_LONG).show() }
                     }
                     return true
+                }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    webViewReady = true
                 }
             }
 
