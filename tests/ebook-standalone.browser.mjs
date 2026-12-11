@@ -62,24 +62,24 @@ try {
     status: document.querySelector('#ebook-status')?.textContent || '',
   }))
   assert.equal(state.namespace, 'ebook-standalone-v1')
-  assert.equal(state.folder, 'Standalone E-book Library')
+  assert.equal(state.folder, 'Grapes E-book Library')
   assert.equal(state.viewKey, 'ebook-standalone-view-v1')
   assert.equal(state.mode, 'library')
   assert.deepEqual(state.scripts, [])
   assert.ok(state.rootOverflow <= 1, `Vízszintes túlcsordulás: ${JSON.stringify(state)}`)
   assert.match(state.status, /Drive nincs konfigurálva/)
   await page.goto('http://127.0.0.1:4175/Grapes/ebook-reader-standalone.html', { waitUntil: 'domcontentloaded', timeout: 20000 })
-  await page.locator('#pair-form').waitFor({ state: 'visible', timeout: 20000 })
+  await page.locator('#pair-start').waitFor({ state: 'visible', timeout: 20000 })
   await page.waitForTimeout(1000)
   const readerState = await page.evaluate(() => ({
     title: document.querySelector('h1')?.textContent,
-    disabled: document.querySelector('#pair-submit')?.disabled,
+    pairHref: document.querySelector('#pair-start')?.getAttribute('href'),
     storageKeys: Object.keys(localStorage),
     status: document.querySelector('#reader-status')?.textContent || '',
     scripts: performance.getEntriesByType('resource').map(item => item.name).filter(name => name.includes('ebook-reader-standalone.js') || name.includes('standalone-config.js')),
   }))
   assert.equal(readerState.title, 'Önálló E-book olvasó')
-  assert.equal(readerState.disabled, true, JSON.stringify(readerState))
+  assert.equal(readerState.pairHref, '#', JSON.stringify(readerState))
   assert.match(readerState.status, /nincs beállítva az önálló átviteli broker/, JSON.stringify(readerState))
   assert.ok(readerState.scripts.length >= 1, JSON.stringify(readerState))
   assert.ok(!readerState.storageKeys.some(key => key.startsWith('grapes-')))

@@ -443,7 +443,7 @@ test('reader pairing saves the persistent token before opening the direct librar
   assert.match(readerPageSource, /savedToken\(\)/)
   assert.match(brokerSource, /http-equiv="refresh" content="1;url=/)
   assert.match(brokerSource, /Párosítás mentése és könyvtár megnyitása/)
-  assert.match(brokerSource, /savedReaderUrl = ebookReaderReturnUrl\(\) \+ '\?reader-token='/)
+  assert.match(brokerSource, /savedReaderUrl = \(record\.returnUrl \|\| ebookReaderReturnUrl\(\)\) \+ '\?reader-token='/)
 })
 
 test('EPUB save path never requests the restricted full Drive write scope', () => {
@@ -1731,4 +1731,54 @@ test('paired reader includes supported books from nested subfolders', () => {
   const page = c.readerLibraryPage({ token })
   assert.match(page, /nested\.epub/)
   assert.match(page, /1 könyv érhető el/)
+})
+
+
+test('reader-initiated QR pairing creates a separate 30-day device token after phone approval', () => {
+  const values = new Map()
+  let uuid = 0
+  const props = {
+    getProperty: key => values.get(key) || null,
+    setProperty: (key, value) => values.set(key, value),
+    getProperties: () => Object.fromEntries(values),
+    deleteProperty: key => values.delete(key),
+  }
+  const c = vm.createContext({
+    URL,
+    HtmlService: {
+      XFrameOptionsMode: { ALLOWALL: 'ALLOWALL' },
+      createHtmlOutput: html => ({ html, setXFrameOptionsMode() { return this } }),
+    },
+    PropertiesService: { getScriptProperties: () => props },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    ScriptApp: { getService: () => ({ getUrl: () => 'https://broker.example/exec' }) },
+    Utilities: { getUuid: () => '00000000-0000-4000-8000-' + String(++uuid).padStart(12, '0') },
+    console,
+  })
+  vm.runInContext(brokerSource, c)
+  const appUrl = 'https://standalone.example/ebook.html'
+  const readerUrl = 'https://standalone.example/ebook-reader-standalone.html'
+  c.ebookAllowedReturnUrls = () => [appUrl]
+  c.ebookAllowedReaderUrls = () => [readerUrl]
+  const qrPage = c.startReaderPairingPage({ returnUrl: appUrl, readerUrl, nonce: 'a'.repeat(48), embed: '1' })
+  assert.match(qrPage.html, /grapes-reader-pairing-started/)
+  assert.match(qrPage.html, /qrUrl/)
+  assert.match(qrPage.html, /expiresInSeconds/)
+  const pairKey = [...values.keys()].find(key => key.startsWith('ebook_reader_pair_'))
+  const pairingId = pairKey.slice('ebook_reader_pair_'.length)
+  assert.match(pairingId, /^[A-F0-9]{64}$/)
+  const approved = c.approveReaderPairingPage({
+    pairingId,
+    returnUrl: appUrl,
+    books: JSON.stringify([['book-1', 'Könyv.epub', 1024, 1000]]),
+  })
+  assert.match(approved.html, /Párosítás kész/)
+  const pairing = JSON.parse(values.get(pairKey))
+  assert.equal(pairing.status, 'paired')
+  assert.match(pairing.pairedToken, /^[A-F0-9]{64}$/)
+  const tokenRecord = JSON.parse(values.get('ebook_reader_token_' + pairing.pairedToken))
+  assert.equal(tokenRecord.returnUrl, readerUrl)
+  assert.equal(tokenRecord.bookChunks, 1)
+  assert.ok(tokenRecord.expiresAt - tokenRecord.createdAt <= 30 * 24 * 60 * 60 * 1000)
+  assert.match(c.readerPairStatusPage({ id: pairingId }).html, /grapes-reader-pairing-complete/)
 })

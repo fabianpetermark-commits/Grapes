@@ -63,18 +63,61 @@ Do not add them to a `VITE_` variable or commit them. The broker requests only
 short-lived FatSecret access tokens and caches search results for ten minutes.
 
 
-## Separate standalone E-book broker
+## Shared Grapes and standalone E-book deployment
 
-Do **not** repoint or overwrite the existing Grapes Apps Script deployment. Create a new Apps Script project and a new web-app deployment for the standalone E-book app. Use the reviewed broker source, but configure the new project with its own Script Properties before deploying:
+The standalone Android app can use the existing Grapes Apps Script web-app deployment.
+Do not create a second Apps Script project or change the existing deployment ID.
+The broker keeps the legacy single-URL properties working; the optional list
+properties below enable both app hosts in the same deployment.
 
-- `EBOOK_STANDALONE_MODE=true`
-- `EBOOK_FOLDER_NAME=Standalone E-book Library`
-- `EBOOK_ALLOWED_RETURN_URL=https://YOUR-STANDALONE-HOST/`
-- `EBOOK_ALLOWED_PARENT_ORIGIN=https://YOUR-STANDALONE-HOST`
-- `EBOOK_READER_RETURN_URL=https://YOUR-STANDALONE-HOST/ebook-reader-standalone.html`
+Keep the existing Grapes values and add these Script Properties to the existing
+Apps Script project:
 
-Replace the example host with the final HTTPS origin and exact app paths. Deploy as a web app with an access policy intentionally selected for the use case; the broker stores reader pairing codes and tokens in that separate Apps Script project's Script Properties. Standalone mode blocks non-E-book endpoints. Keep the production Grapes deployment and its existing Script Properties untouched.
+- `EBOOK_ALLOWED_RETURN_URLS`: comma- or newline-separated exact app return URLs.
+  Include the existing Grapes URL
+  `https://fabianpetermark-commits.github.io/Grapes/` and the final standalone
+  app URL (for example `https://YOUR-STANDALONE-HOST/ebook.html`).
+- `EBOOK_ALLOWED_READER_URLS`: comma- or newline-separated exact reader URLs.
+  Include the existing Grapes reader URL
+  `https://fabianpetermark-commits.github.io/Grapes/ebook-reader.html` and the
+  final standalone reader URL
+  `https://YOUR-STANDALONE-HOST/ebook-reader-standalone.html`.
 
-Build the standalone frontend with `npm run build:ebook-standalone`; this emits only the standalone library and reader pages with a root-relative base by default. The regular `npm run build` remains the Grapes deployment build.
+The broker validates the complete URLs against these allowlists and derives the
+iframe message origin from the matching, validated URL. Do not use wildcard
+origins. Existing reader pairings retain the return URL that created them, so
+their refresh, revoke, and return links continue to open the originating app.
+The shared Drive folder remains `Grapes E-book Library`; do not change
+`EBOOK_FOLDER_NAME`.
 
-After deploying the new project, set `VITE_EBOOK_STANDALONE_TRANSFER_BROKER_URL` to its web-app `/exec` URL, and set `VITE_EBOOK_STANDALONE_RETURN_URL` and `VITE_EBOOK_STANDALONE_READER_URL` to the exact URLs above. Then rebuild and deploy the standalone frontend. Never put Apps Script owner credentials or clasp JSON in Vite variables.
+The old single-value properties
+`EBOOK_ALLOWED_RETURN_URL`, `EBOOK_ALLOWED_PARENT_ORIGIN`, and
+`EBOOK_READER_RETURN_URL` remain as backward-compatible fallbacks. If the
+list properties are absent, the broker behaves as before and accepts only the
+original Grapes URLs. Do not enable `EBOOK_STANDALONE_MODE` on the shared
+production deployment: that legacy switch intentionally restricts the broker
+to standalone E-book endpoints.
+
+For the standalone frontend, keep the existing Grapes Google OAuth, Picker,
+Books API, and broker configuration as build-time fallbacks. Standalone-specific
+environment variables can still override them when needed. Build with
+`npm run build:ebook-standalone`; the regular `npm run build` remains the
+Grapes deployment build.
+
+After reviewing and testing the broker changes, add the two allowlist properties
+to the existing Apps Script project and deploy a new version of its existing
+web-app deployment. Preserve its deployment ID and access settings. Do not put
+Apps Script owner credentials, OAuth secrets, access tokens, or clasp JSON in
+Vite variables, commits, issues, or chat.
+
+
+## Reader-initiated QR pairing
+
+The reader starts pairing from its existing reader URL. The broker returns a
+short-lived, single-use pairing URL and the reader renders its QR code locally
+in the browser (the pairing secret is not sent to a third-party QR service).
+Scanning it opens the standalone E-book app on the phone. The signed-in user explicitly approves
+sharing the Drive library; Google OAuth remains required only for Drive access,
+not for reader identity. The broker then gives the reader a separate persistent
+device token. The QR pairing request expires after five minutes, and the device
+token expires after 30 days or can be revoked manually from the reader.
