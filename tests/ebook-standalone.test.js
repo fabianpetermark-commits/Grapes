@@ -50,3 +50,25 @@ test('standalone E-Library mounts the shared four-route shell without duplicatin
   assert.match(shellSource, /readerPanel\.querySelector\('\.ebook-library__reader-sync'\)\?\.remove\(\)/)
   assert.match(featureSource, /EbookLibraryNavigation = Object\.freeze\(\{ navigateToLibrary: navigateToEbookLibrary \}\)/)
 })
+
+
+test('standalone reader initiates pairing at the broker and returns to the standalone app page', async () => {
+  const [reader, readerHtml, shell] = await Promise.all([
+    readFile(new URL('../src/ebook-reader-standalone.js', import.meta.url), 'utf8'),
+    readFile(new URL('../ebook-reader-standalone.html', import.meta.url), 'utf8'),
+    readFile(new URL('../src/ebook/standalone-shell.js', import.meta.url), 'utf8'),
+  ])
+  assert.match(reader, /start-reader-pairing/)
+  assert.match(reader, /EBOOK_CONFIG\.appReturnUrl/)
+  assert.match(readerHtml, /Párosítás indítása QR-kóddal/)
+  assert.match(shell, /ebook-library__quick-group--pair.*remove/)
+  assert.match(standaloneConfig, /new URL\('ebook\.html', appBase\)/)
+})
+
+test('phone app recognizes a scanned pairing token and requires Drive approval', async () => {
+  const app = await readFile(new URL('../src/ebook-library.js', import.meta.url), 'utf8')
+  assert.match(app, /\^\[A-F0-9\]\{64\}\$/.test('') ? /x/ : /\^\[A-F0-9\]\{64\}\$/)
+  assert.match(app, /approve-reader-pairing/)
+  assert.match(app, /Párosítás engedélyezése/)
+  assert.match(app, /pendingReaderPairingId/)
+})
