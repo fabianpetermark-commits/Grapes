@@ -2,9 +2,9 @@ import './ebook/standalone-config.js'
 import { EBOOK_CONFIG } from './ebook/config.js'
 
 const TOKEN_KEY = 'ebook-standalone-reader-token-v1'
+const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
 const status = document.querySelector('#reader-status')
-const form = document.querySelector('#pair-form')
-const submit = document.querySelector('#pair-submit')
+const pairLink = document.querySelector('#pair-start')
 
 function parameter(name) {
   return new URL(window.location.href).searchParams.get(name) || ''
@@ -20,7 +20,7 @@ function brokerUrl(action, values = {}) {
 function saveToken(token) {
   const value = String(token || '').toUpperCase()
   try { window.localStorage.setItem(TOKEN_KEY, value) } catch {}
-  try { document.cookie = TOKEN_KEY + '=' + encodeURIComponent(value) + '; Max-Age=15552000; Path=/; SameSite=Lax; Secure' } catch {}
+  try { document.cookie = TOKEN_KEY + '=' + encodeURIComponent(value) + '; Max-Age=' + TOKEN_TTL_SECONDS + '; Path=/; SameSite=Lax; Secure' } catch {}
 }
 function savedToken() {
   try {
@@ -46,6 +46,17 @@ function openLibrary(token) {
   }
   window.location.replace(url)
 }
+function startPairing() {
+  const url = brokerUrl('start-reader-pairing', {
+    returnUrl: EBOOK_CONFIG.appReturnUrl,
+    readerUrl: EBOOK_CONFIG.readerPageUrl,
+  })
+  if (!url) {
+    if (status) status.textContent = 'A párosítás nem indítható: nincs beállítva az átviteli broker.'
+    return
+  }
+  window.location.replace(url)
+}
 
 if (parameter('forget') === '1') forgetToken()
 const incoming = parameter('reader-token')
@@ -55,12 +66,13 @@ if (valid(incoming)) {
 } else {
   const saved = savedToken()
   if (valid(saved)) openLibrary(saved)
+  else if (EBOOK_CONFIG.transferBrokerUrl) startPairing()
+  else if (status) status.textContent = 'A párosítás és az olvasókönyvtár még nem érhető el: nincs beállítva az önálló átviteli broker.'
 }
 
-if (form) {
-  form.action = EBOOK_CONFIG.transferBrokerUrl || '#'
-  if (!EBOOK_CONFIG.transferBrokerUrl) {
-    submit.disabled = true
-    if (status) status.textContent = 'A párosítás és az olvasókönyvtár még nem érhető el: nincs beállítva az önálló átviteli broker.'
-  }
+if (pairLink) {
+  pairLink.href = brokerUrl('start-reader-pairing', {
+    returnUrl: EBOOK_CONFIG.appReturnUrl,
+    readerUrl: EBOOK_CONFIG.readerPageUrl,
+  }) || '#'
 }
