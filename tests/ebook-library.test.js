@@ -1760,7 +1760,7 @@ test('reader-initiated QR pairing creates a separate 30-day device token after p
   const readerUrl = 'https://standalone.example/ebook-reader-standalone.html'
   c.ebookAllowedReturnUrls = () => [appUrl]
   c.ebookAllowedReaderUrls = () => [readerUrl]
-  const qrPage = c.startReaderPairingPage({ returnUrl: appUrl, readerUrl })
+  const qrPage = c.startReaderPairingPage({ returnUrl: appUrl, readerUrl, nonce: 'a'.repeat(48), embed: '1' })
   assert.match(qrPage.html, /grapes-reader-pairing-started/)
   assert.match(qrPage.html, /qrUrl/)
   assert.match(qrPage.html, /5 percig érvényes/)
