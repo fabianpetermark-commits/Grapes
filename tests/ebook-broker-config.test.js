@@ -18,7 +18,7 @@ test('standalone broker uses isolated Script Properties and blocks unrelated end
     assert.ok(source.includes(key), `Missing broker setting ${key}`)
   }
   assert.match(source, /isStandaloneEbookBroker\(\) && !\['health', 'create', 'download', 'create-reader-pairing', 'pair-reader', 'reader', 'revoke-reader'\]\.includes\(action\)/)
-  assert.match(source, /isStandaloneEbookBroker\(\) && p\.action !== 'create-reader-pairing'/)
+  assert.match(source, /isStandaloneEbookBroker\(\) && !\['create-reader-pairing', 'approve-reader-pairing'\]\.includes\(p\.action\)/)
 })
 
 test('shared broker validates explicit app allowlists and derives the iframe origin from the validated return URL', () => {
@@ -51,4 +51,16 @@ test('standalone build does not inherit Grapes OAuth configuration and builds at
   assert.match(config, /env\.VITE_EBOOK_STANDALONE_TRANSFER_BROKER_URL \|\| env\.VITE_EBOOK_TRANSFER_BROKER_URL/)
   assert.match(vite, /standaloneBuild \? \(process\.env\.VITE_EBOOK_STANDALONE_BASE \|\| '\/'\)/)
   assert.match(vite, /standaloneBuild\s*\?\s*\{/)
+})
+
+
+test('reader starts pairing with a one-time QR token and phone approval creates a 30-day reader token', () => {
+  assert.match(source, /function startReaderPairingPage\(p\)/)
+  assert.match(source, /function readerPairStatusPage\(p\)/)
+  assert.match(source, /function approveReaderPairingPage\(p\)/)
+  assert.match(source, /READER_PAIRING_TTL_MS = 5 \* 60 \* 1000/)
+  assert.match(source, /READER_TOKEN_TTL_MS = 30 \* 24 \* 60 \* 60 \* 1000/)
+  assert.match(source, /status: 'pending'/)
+  assert.match(source, /record\.status === 'paired'/)
+  assert.match(source, /record\.expiresAt = Date\.now\(\) \+ READER_TOKEN_TTL_MS|expiresAt: Date\.now\(\) \+ READER_TOKEN_TTL_MS/)
 })
