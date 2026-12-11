@@ -592,8 +592,9 @@ function readerPairStatusPage(p) {
     return readerMessagePage('A párosítás lejárt', 'Kérj új QR-kódot.', record.readerUrl || ebookReaderReturnUrl());
   }
   if (record.status === 'paired' && /^[A-F0-9]{64}$/.test(String(record.pairedToken || ''))) {
-    const landing = String(record.readerUrl || ebookReaderReturnUrl()) + '?reader-token=' + encodeURIComponent(record.pairedToken);
-    return HtmlService.createHtmlOutput('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Párosítás kész</title></head><body><p>A párosítás kész. Az olvasókönyvtár megnyitása…</p><script>window.top.location.replace(' + JSON.stringify(landing) + ');</script><p><a href="' + escapeHtml(landing) + '">Megnyitás</a></p></body></html>');
+    const payload = JSON.stringify({ type: 'grapes-reader-pairing-complete', token: record.pairedToken });
+    const target = ebookParentOriginForUrl(record.readerUrl || ebookReaderReturnUrl());
+    return HtmlService.createHtmlOutput('<!doctype html><html><body><p>A párosítás kész. Az olvasókönyvtár megnyitása…</p><script>(function(){var payload=' + payload + ';var target=' + JSON.stringify(target) + ';function send(){window.top.postMessage(payload,target)}[0,250,750,1500,3000].forEach(function(delay){setTimeout(send,delay)})})();</scr' + 'ipt></body></html>');
   }
   return HtmlService.createHtmlOutput('<!doctype html><html><head><meta http-equiv="refresh" content="3"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Párosítás folyamatban</title></head><body><p>Várakozás a telefonos jóváhagyásra…</p></body></html>');
 }
