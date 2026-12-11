@@ -1828,7 +1828,7 @@ async function approveReaderPairing(pairingId) {
   }
   const accepted = await confirm({
     title: 'E-olvasó párosítása',
-    message: 'Engedélyezed, hogy ez az olvasó hozzáférjen a Drive-könyvtárad megosztható könyveihez? A párosítás legfeljebb 30 napig lesz érvényes.',
+    message: 'Engedélyezed az olvasó párosítását? A jelenlegi átviteli megoldás a kiválasztott könyveket „bárki a link birtokában megtekintheti” jogosultsággal osztja meg a Drive-ban. A párosítás legfeljebb 30 napig él; a linkmegosztás visszavonása külön feladat.',
     confirmLabel: 'Párosítás engedélyezése',
     cancelLabel: 'Mégse',
   })
