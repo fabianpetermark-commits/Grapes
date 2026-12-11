@@ -599,7 +599,7 @@ function readerPairingApprovedPage(p) {
   const nonce = String((p && p.nonce) || '').trim().toLowerCase();
   if (!/^[a-f0-9]{48}$/.test(nonce)) return readerMessagePage('Párosítás kész', 'Az olvasó párosítása sikerült.');
   const payload = JSON.stringify({ type: 'grapes-reader-pairing-approved', nonce: nonce });
-  return HtmlService.createHtmlOutput('<!doctype html><html><body><p>A párosítás sikerült.</p><script>(function(){var payload=' + payload + ';var target=' + JSON.stringify(ebookParentOriginForUrl(p && p.returnUrl)) + ';function send(){window.top.postMessage(payload,target)}[0,250,750,1500,3000].forEach(function(delay){setTimeout(send,delay)})})();<\\/script></body></html>');
+  return HtmlService.createHtmlOutput('<!doctype html><html><body><p>A párosítás sikerült.</p><script>(function(){var payload=' + payload + ';var target=' + JSON.stringify(ebookParentOriginForUrl(p && p.returnUrl)) + ';function send(){window.top.postMessage(payload,target)}[0,250,750,1500,3000].forEach(function(delay){setTimeout(send,delay)})})();</scr' + 'ipt></body></html>');
 }
 
 function approveReaderPairingPage(p) {
