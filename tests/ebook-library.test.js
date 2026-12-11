@@ -1780,5 +1780,5 @@ test('reader-initiated QR pairing creates a separate 30-day device token after p
   assert.equal(tokenRecord.returnUrl, readerUrl)
   assert.equal(tokenRecord.bookChunks, 1)
   assert.ok(tokenRecord.expiresAt - tokenRecord.createdAt <= 30 * 24 * 60 * 60 * 1000)
-  assert.match(c.readerPairStatusPage({ id: pairingId }).html, /reader-token=/)
+  assert.match(c.readerPairStatusPage({ id: pairingId }).html, /grapes-reader-pairing-complete/)
 })
