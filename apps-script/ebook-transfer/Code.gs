@@ -49,8 +49,9 @@ const ALLOWED_BOOK_EXTENSIONS = ['epub', 'pdf', 'mobi', 'azw', 'azw3', 'prc', 't
 // Compatibility for older open Grapes tabs. The retired provider is never called.
 function doPost(e) {
   const p = (e && e.parameter) || {};
-  if (isStandaloneEbookBroker() && !['create-reader-pairing', 'approve-reader-pairing'].includes(p.action)) return HtmlService.createHtmlOutput('Unsupported action');
+  if (isStandaloneEbookBroker() && !['create-reader-pairing', 'start-reader-pairing', 'approve-reader-pairing'].includes(p.action)) return HtmlService.createHtmlOutput('Unsupported action');
   if (p.action === 'create-reader-pairing') return pairingOutput(createReaderPairingManifestPage(p), p);
+  if (p.action === 'start-reader-pairing') return pairingOutput(startReaderPairingPage(p), p);
   if (p.action === 'approve-reader-pairing') return pairingOutput(approveReaderPairingPage(p), p);
   if (p.action !== 'lookup-isbndb') return HtmlService.createHtmlOutput('Unsupported action');
   const nonce = String(p.nonce || '');
