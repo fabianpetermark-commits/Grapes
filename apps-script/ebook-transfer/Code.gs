@@ -616,7 +616,6 @@ function approveReaderPairingPage(p) {
     if (Date.now() >= Number(record.expiresAt || 0) || record.status !== 'pending' || record.returnUrl !== returnUrl) {
       return readerPairingError(p, 'Érvénytelen párosítás', 'A QR-kód lejárt, már felhasználták, vagy másik alkalmazáshoz tartozik.');
     }
-    const chunks = writeReaderBookChunks(props, pairingId, books);
     const token = createReaderToken();
     const tokenChunks = writeReaderBookChunks(props, token, books);
     props.setProperty(READER_TOKEN_PREFIX + token, JSON.stringify({
@@ -626,8 +625,7 @@ function approveReaderPairingPage(p) {
       createdAt: Date.now(),
       expiresAt: Date.now() + READER_TOKEN_TTL_MS
     }));
-    deleteReaderBookChunks(props, pairingId, chunks);
-    record.status = 'paired';
+        record.status = 'paired';
     record.pairedToken = token;
     record.pairedAt = Date.now();
     record.omittedCount = omittedCount;
