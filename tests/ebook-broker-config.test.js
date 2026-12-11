@@ -9,6 +9,8 @@ test('broker retains exact Grapes defaults when standalone properties are absent
   assert.match(source, /DEFAULT_EBOOK_RETURN_URL = 'https:\/\/fabianpetermark-commits\.github\.io\/Grapes\/'/)
   assert.match(source, /DEFAULT_EBOOK_READER_URL = 'https:\/\/fabianpetermark-commits\.github\.io\/Grapes\/ebook-reader\.html'/)
   assert.match(source, /ebookBrokerSetting\('EBOOK_ALLOWED_RETURN_URL', DEFAULT_EBOOK_RETURN_URL\)/)
+  assert.match(source, /ebookSettingList\('EBOOK_ALLOWED_RETURN_URLS', 'EBOOK_ALLOWED_RETURN_URL', DEFAULT_EBOOK_RETURN_URL\)/)
+  assert.match(source, /ebookSettingList\('EBOOK_ALLOWED_READER_URLS', 'EBOOK_READER_RETURN_URL', DEFAULT_EBOOK_READER_URL\)/)
 })
 
 test('standalone broker uses isolated Script Properties and blocks unrelated endpoints', () => {
@@ -17,6 +19,17 @@ test('standalone broker uses isolated Script Properties and blocks unrelated end
   }
   assert.match(source, /isStandaloneEbookBroker\(\) && !\['health', 'create', 'download', 'create-reader-pairing', 'pair-reader', 'reader', 'revoke-reader'\]\.includes\(action\)/)
   assert.match(source, /isStandaloneEbookBroker\(\) && p\.action !== 'create-reader-pairing'/)
+})
+
+test('shared broker validates explicit app allowlists and derives the iframe origin from the validated return URL', () => {
+  assert.match(source, /function isAllowedEbookReturnUrl\(value\)/)
+  assert.match(source, /function isAllowedEbookReaderUrl\(value\)/)
+  assert.match(source, /function ebookParentOriginForUrl\(value\)/)
+  assert.match(source, /if \(!isAllowedEbookReturnUrl\(returnUrl\)\)/)
+  assert.match(source, /!isAllowedEbookReaderUrl\(returnUrl\)/)
+  assert.match(source, /returnUrl: record\.returnUrl \|\| ebookReaderReturnUrl\(\)/)
+  assert.match(source, /readerPairingCompletePage\(token, record\.returnUrl \|\| ebookReaderReturnUrl\(\)\)/)
+  assert.match(source, /record\.returnUrl \|\| ebookReaderReturnUrl\(\)/)
 })
 
 test('standalone reader has a unique token key and configurable broker target', async () => {
