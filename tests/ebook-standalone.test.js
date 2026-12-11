@@ -23,8 +23,10 @@ test('standalone boot installs its own platform before initializing the feature'
   assert.match(entry, /standalone-platform\.js/)
   assert.doesNotMatch(entry, /screens\.js|grapes-platform\.js/)
   assert.match(standaloneConfig, /ebook-standalone-v1/)
-  assert.match(standaloneConfig, /Standalone E-book Library/)
+  assert.match(standaloneConfig, /Grapes E-book Library/)
   assert.match(standaloneConfig, /VITE_EBOOK_STANDALONE_TRANSFER_BROKER_URL/)
+  assert.match(standaloneConfig, /VITE_EBOOK_TRANSFER_BROKER_URL/)
+  assert.match(standaloneConfig, /VITE_GOOGLE_CLIENT_ID/)
   assert.doesNotMatch(standaloneConfig, /AKfycbxW8J8QUlHOYl7zI9mvfW9ec-Zal4ihDqUWBD-gxASnhxLK9YAU6sPZcteW8kjemOGb/)
 })
 
