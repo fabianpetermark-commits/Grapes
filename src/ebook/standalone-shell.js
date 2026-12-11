@@ -66,6 +66,9 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
   place(status, 'library')
   place(quickAdd, 'library')
   quickAdd.querySelector('.ebook-library__quick-group--usb')?.remove()
+  quickAdd.querySelector('.ebook-library__quick-group--pair')?.remove()
+  const pairStatus = quickAdd.querySelector('#ebook-reader-pair-status')
+  if (pairStatus) pairStatus.textContent = 'A párosítást az olvasó képernyőjén indítsd el, majd olvasd be a QR-kódot ezzel a telefonnal.'
   readerPanel.querySelector('.ebook-library__reader-sync')?.remove()
   place(libraryPanel, 'library')
   place(metadataPanel, 'library')
