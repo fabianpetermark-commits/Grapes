@@ -7,7 +7,8 @@ const READER_PAIR_PREFIX = 'ebook_reader_pair_';
 const READER_TOKEN_PREFIX = 'ebook_reader_token_';
 const READER_BOOKS_PREFIX = 'ebook_reader_books_';
 const READER_BOOK_CHUNK_MAX_BYTES = 7000;
-const READER_TOKEN_TTL_MS = 180 * 24 * 60 * 60 * 1000;
+const READER_PAIRING_TTL_MS = 5 * 60 * 1000;
+const READER_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const READER_MARKER_TTL_MS = 10 * 60 * 1000;
 const DEFAULT_EBOOK_FOLDER_NAME = 'Grapes E-book Library';
 const DEFAULT_EBOOK_RETURN_URL = 'https://fabianpetermark-commits.github.io/Grapes/';
@@ -48,8 +49,9 @@ const ALLOWED_BOOK_EXTENSIONS = ['epub', 'pdf', 'mobi', 'azw', 'azw3', 'prc', 't
 // Compatibility for older open Grapes tabs. The retired provider is never called.
 function doPost(e) {
   const p = (e && e.parameter) || {};
-  if (isStandaloneEbookBroker() && p.action !== 'create-reader-pairing') return HtmlService.createHtmlOutput('Unsupported action');
+  if (isStandaloneEbookBroker() && !['create-reader-pairing', 'approve-reader-pairing'].includes(p.action)) return HtmlService.createHtmlOutput('Unsupported action');
   if (p.action === 'create-reader-pairing') return pairingOutput(createReaderPairingManifestPage(p), p);
+  if (p.action === 'approve-reader-pairing') return pairingOutput(approveReaderPairingPage(p), p);
   if (p.action !== 'lookup-isbndb') return HtmlService.createHtmlOutput('Unsupported action');
   const nonce = String(p.nonce || '');
   if (!/^[a-f0-9]{48}$/.test(nonce)) return HtmlService.createHtmlOutput('Invalid request');
@@ -61,7 +63,7 @@ function doPost(e) {
 function doGet(e) {
   const action = String((e && e.parameter && e.parameter.action) || '').toLowerCase();
   const p = (e && e.parameter) || {};
-  if (isStandaloneEbookBroker() && !['health', 'create', 'download', 'create-reader-pairing', 'pair-reader', 'reader', 'revoke-reader'].includes(action)) return HtmlService.createHtmlOutput('Unsupported action');
+  if (isStandaloneEbookBroker() && !['health', 'create', 'download', 'create-reader-pairing', 'start-reader-pairing', 'reader-pair-status', 'approve-reader-pairing', 'pair-reader', 'reader', 'revoke-reader'].includes(action)) return HtmlService.createHtmlOutput('Unsupported action');
   if (action === 'health') {
     return ContentService
       .createTextOutput(JSON.stringify({ ok: true, version: BROKER_API_VERSION }))
@@ -71,6 +73,8 @@ function doGet(e) {
   if (action === 'create') return pairingOutput(createTransferPage(p), p);
   if (action === 'download') return resolveTransfer(p);
   if (action === 'create-reader-pairing') return pairingOutput(createReaderPairingPage(p), p);
+  if (action === 'start-reader-pairing') return startReaderPairingPage(p);
+  if (action === 'reader-pair-status') return readerPairStatusPage(p);
   if (action === 'pair-reader') return pairReader(p);
   if (action === 'reader') return readerLibraryPage(p);
   if (action === 'revoke-reader') return revokeReaderPage(p);
@@ -527,6 +531,113 @@ function resolveTransfer(p) {
   return HtmlService.createHtmlOutput('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Letöltés</title><style>body{font-family:system-ui,sans-serif;max-width:620px;margin:0 auto;padding:32px;text-align:center}a{display:inline-block;padding:14px 20px;border-radius:10px;background:#111;color:#fff;text-decoration:none}</style></head><body><h1>Grapes E-book Transfer</h1><p>' + escapeHtml(record.name) + '</p><p><a href="' + escapeHtml(downloadUrl) + '">E-book letöltése</a></p><p><a href="' + escapeHtml(record.returnUrl) + '">Vissza a Grapeshez</a></p></body></html>');
 }
 
+function createReaderPairingId() {
+  const props = PropertiesService.getScriptProperties();
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const id = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toUpperCase();
+    if (!props.getProperty(READER_PAIR_PREFIX + id)) return id;
+  }
+  throw new Error('Nem sikerült egyedi párosítási azonosítót generálni.');
+}
+
+function startReaderPairingPage(p) {
+  const returnUrl = String(p.returnUrl || '').trim();
+  const readerUrl = String(p.readerUrl || '').trim();
+  if (!isAllowedEbookReturnUrl(returnUrl) || !isAllowedEbookReaderUrl(readerUrl)) {
+    return readerMessagePage('Érvénytelen párosítás', 'Az olvasó vagy az alkalmazás címe nincs engedélyezve.', readerUrl || ebookReaderReturnUrl());
+  }
+  const props = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  let pairingId;
+  try {
+    cleanupExpiredRecords();
+    pairingId = createReaderPairingId();
+    props.setProperty(READER_PAIR_PREFIX + pairingId, JSON.stringify({
+      status: 'pending',
+      returnUrl: returnUrl,
+      readerUrl: readerUrl,
+      createdAt: Date.now(),
+      expiresAt: Date.now() + READER_PAIRING_TTL_MS
+    }));
+  } finally { lock.releaseLock(); }
+
+  const appUrl = new URL(returnUrl);
+  appUrl.searchParams.set('ebook-pair', pairingId);
+  const qrUrl = 'https://quickchart.io/qr?text=' + encodeURIComponent(appUrl.toString()) + '&size=320';
+  const statusUrl = ScriptApp.getService().getUrl() + '?action=reader-pair-status&id=' + encodeURIComponent(pairingId);
+  return HtmlService.createHtmlOutput(
+    '<!doctype html><html lang="hu"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>E-olvasó párosítása</title>' +
+    '<style>body{font-family:Arial,sans-serif;max-width:620px;margin:0 auto;padding:24px 18px;text-align:center;color:#111}.card{border:1px solid #bbb;border-radius:12px;padding:20px}img{display:block;width:min(320px,100%);height:auto;margin:18px auto}.muted{color:#555;font-size:14px}</style></head><body>' +
+    '<main class="card"><h1>E-olvasó párosítása</h1><p>Olvasd be ezt a QR-kódot a telefon E-book alkalmazásával.</p><img src="' + qrUrl + '" alt="Párosítási QR-kód"><p>A párosítás jóváhagyása a telefonon történik.</p><p class="muted">A QR-kód 5 percig érvényes és egyszer használható.</p></main>' +
+    '<iframe title="Párosítás állapota" src="' + escapeHtml(statusUrl) + '" style="width:0;height:0;border:0" aria-hidden="true"></iframe>' +
+    '</body></html>'
+  );
+}
+
+function readerPairStatusPage(p) {
+  const pairingId = String(p.id || '').trim().toUpperCase();
+  if (!/^[A-F0-9]{64}$/.test(pairingId)) return readerMessagePage('Érvénytelen párosítás', 'Kérj új QR-kódot.');
+  const props = PropertiesService.getScriptProperties();
+  const key = READER_PAIR_PREFIX + pairingId;
+  const raw = props.getProperty(key);
+  if (!raw) return readerMessagePage('A párosítás lejárt', 'Kérj új QR-kódot.');
+  let record;
+  try { record = JSON.parse(raw); } catch (err) { props.deleteProperty(key); return readerMessagePage('Hibás párosítás', 'Kérj új QR-kódot.'); }
+  if (Date.now() >= Number(record.expiresAt || 0)) {
+    props.deleteProperty(key);
+    return readerMessagePage('A párosítás lejárt', 'Kérj új QR-kódot.', record.readerUrl || ebookReaderReturnUrl());
+  }
+  if (record.status === 'paired' && /^[A-F0-9]{64}$/.test(String(record.pairedToken || ''))) {
+    const landing = String(record.readerUrl || ebookReaderReturnUrl()) + '?reader-token=' + encodeURIComponent(record.pairedToken);
+    return HtmlService.createHtmlOutput('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Párosítás kész</title></head><body><p>A párosítás kész. Az olvasókönyvtár megnyitása…</p><script>window.top.location.replace(' + JSON.stringify(landing) + ');</script><p><a href="' + escapeHtml(landing) + '">Megnyitás</a></p></body></html>');
+  }
+  return HtmlService.createHtmlOutput('<!doctype html><html><head><meta http-equiv="refresh" content="3"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Párosítás folyamatban</title></head><body><p>Várakozás a telefonos jóváhagyásra…</p></body></html>');
+}
+
+function approveReaderPairingPage(p) {
+  const pairingId = String(p.pairingId || '').trim().toUpperCase();
+  const returnUrl = String(p.returnUrl || '').trim();
+  if (!/^[A-F0-9]{64}$/.test(pairingId) || !isAllowedEbookReturnUrl(returnUrl)) {
+    return readerPairingError(p, 'Érvénytelen párosítás', 'A QR-kód vagy az alkalmazás címe érvénytelen.');
+  }
+  let books;
+  try { books = normalizeReaderBookRows(p.books); }
+  catch (err) { return readerPairingError(p, 'Érvénytelen könyvlista', err.message); }
+  const omittedCount = Math.max(0, Math.min(2000, Number(p.omittedCount) || 0));
+  const props = PropertiesService.getScriptProperties();
+  const key = READER_PAIR_PREFIX + pairingId;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const raw = props.getProperty(key);
+    if (!raw) return readerPairingError(p, 'Lejárt párosítás', 'A QR-kód már nem érvényes. Indíts új párosítást az olvasón.');
+    const record = JSON.parse(raw);
+    if (Date.now() >= Number(record.expiresAt || 0) || record.status !== 'pending' || record.returnUrl !== returnUrl) {
+      return readerPairingError(p, 'Érvénytelen párosítás', 'A QR-kód lejárt, már felhasználták, vagy másik alkalmazáshoz tartozik.');
+    }
+    const chunks = writeReaderBookChunks(props, pairingId, books);
+    const token = createReaderToken();
+    const tokenChunks = writeReaderBookChunks(props, token, books);
+    props.setProperty(READER_TOKEN_PREFIX + token, JSON.stringify({
+      returnUrl: record.readerUrl || ebookReaderReturnUrl(),
+      bookChunks: tokenChunks,
+      omittedCount: omittedCount,
+      createdAt: Date.now(),
+      expiresAt: Date.now() + READER_TOKEN_TTL_MS
+    }));
+    deleteReaderBookChunks(props, pairingId, chunks);
+    record.status = 'paired';
+    record.pairedToken = token;
+    record.pairedAt = Date.now();
+    record.omittedCount = omittedCount;
+    props.setProperty(key, JSON.stringify(record));
+  } catch (err) {
+    return readerPairingError(p, 'A párosítás nem sikerült', 'A könyvtár átadása közben hiba történt. Próbáld újra.');
+  } finally { lock.releaseLock(); }
+  return HtmlService.createHtmlOutput('<!doctype html><html lang="hu"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Párosítás kész</title></head><body><h1>Párosítás kész</h1><p>Az olvasó most megkapja a könyvtárlistát. Visszatérhetsz az E-book alkalmazásba.</p></body></html>');
+}
+
 function createReaderPairingPage(p) {
   const markerId = String(p.markerId || '').trim();
   const nonce = String(p.nonce || '').trim().toLowerCase();
@@ -665,14 +776,12 @@ function readerLibraryPage(p) {
   try { record = JSON.parse(raw); }
   catch (err) { props.deleteProperty(key); return readerExpiredPage(); }
 
-  const lastSeenAt = Number(record.lastSeenAt || record.createdAt || 0);
-  if (!lastSeenAt || Date.now() - lastSeenAt > READER_TOKEN_TTL_MS) {
+  const createdAt = Number(record.createdAt || 0);
+  if (!createdAt || Date.now() - createdAt > READER_TOKEN_TTL_MS || (record.expiresAt && Date.now() >= Number(record.expiresAt))) {
     props.deleteProperty(key);
     return readerExpiredPage(undefined, undefined, record.returnUrl);
   }
 
-  record.lastSeenAt = Date.now();
-  props.setProperty(key, JSON.stringify(record));
 
   let scan = { books: [], skippedCount: 0, skippedNames: [] };
   if (record.bookChunks) {
@@ -861,7 +970,7 @@ function cleanupExpiredRecords() {
     try {
       const record = JSON.parse(records[key]);
       if ((record.expiresAt !== undefined && Number(record.expiresAt) <= now) ||
-          (key.indexOf(READER_TOKEN_PREFIX) === 0 && now - Number(record.lastSeenAt || record.createdAt || 0) > READER_TOKEN_TTL_MS)) {
+          (key.indexOf(READER_TOKEN_PREFIX) === 0 && (Number(record.expiresAt || (Number(record.createdAt || 0) + READER_TOKEN_TTL_MS)) <= now))) {
         const ownerKey = key.indexOf(READER_PAIR_PREFIX) === 0 ? key.slice(READER_PAIR_PREFIX.length) : key.indexOf(READER_TOKEN_PREFIX) === 0 ? key.slice(READER_TOKEN_PREFIX.length) : '';
         if (ownerKey) deleteReaderBookChunks(props, ownerKey, record.bookChunks);
         props.deleteProperty(key);
