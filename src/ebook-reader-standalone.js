@@ -92,8 +92,14 @@ function postStartRequest() {
   if (qrCanvas) qrCanvas.hidden = true
 }
 async function handleBrokerMessage(event) {
-  if (event.source !== requestFrame?.contentWindow || !trustedBrokerOrigin(event.origin)) return
+  if (!trustedBrokerOrigin(event.origin)) return
   const data = event.data || {}
+  if (event.source === statusFrame?.contentWindow && data.type === 'grapes-reader-pairing-complete' && valid(data.token)) {
+    saveToken(data.token)
+    openLibrary(data.token)
+    return
+  }
+  if (event.source !== requestFrame?.contentWindow) return
   if (String(data.nonce || '').toLowerCase() !== requestNonce) return
   if (data.type === 'grapes-reader-pairing-error') {
     requestNonce = ''
