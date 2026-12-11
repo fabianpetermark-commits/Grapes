@@ -21,9 +21,27 @@ function ebookBrokerSetting(name, fallback) {
   return String(value || fallback).trim();
 }
 function ebookFolderName() { return ebookBrokerSetting('EBOOK_FOLDER_NAME', DEFAULT_EBOOK_FOLDER_NAME); }
-function ebookAllowedReturnUrl() { return ebookBrokerSetting('EBOOK_ALLOWED_RETURN_URL', DEFAULT_EBOOK_RETURN_URL); }
+function ebookSettingList(listName, legacyName, fallback) {
+  const configured = ebookBrokerSetting(listName, '');
+  const legacy = ebookBrokerSetting(legacyName, fallback);
+  return [...new Set((configured || legacy).split(/[,\n]/).map(value => value.trim()).filter(Boolean))];
+}
+function ebookAllowedReturnUrls() {
+  return ebookSettingList('EBOOK_ALLOWED_RETURN_URLS', 'EBOOK_ALLOWED_RETURN_URL', DEFAULT_EBOOK_RETURN_URL);
+}
+function ebookAllowedReaderUrls() {
+  return ebookSettingList('EBOOK_ALLOWED_READER_URLS', 'EBOOK_READER_RETURN_URL', DEFAULT_EBOOK_READER_URL);
+}
+function ebookAllowedReturnUrl() { return ebookAllowedReturnUrls()[0]; }
 function ebookAllowedParentOrigin() { return ebookBrokerSetting('EBOOK_ALLOWED_PARENT_ORIGIN', DEFAULT_EBOOK_PARENT_ORIGIN); }
-function ebookReaderReturnUrl() { return ebookBrokerSetting('EBOOK_READER_RETURN_URL', DEFAULT_EBOOK_READER_URL); }
+function ebookReaderReturnUrl() { return ebookAllowedReaderUrls()[0]; }
+function isAllowedEbookReturnUrl(value) { return ebookAllowedReturnUrls().includes(String(value || '').trim()); }
+function isAllowedEbookReaderUrl(value) { return ebookAllowedReaderUrls().includes(String(value || '').trim()); }
+function ebookParentOriginForUrl(value) {
+  const url = String(value || '').trim();
+  if (!isAllowedEbookReturnUrl(url) && !isAllowedEbookReaderUrl(url)) return ebookAllowedParentOrigin();
+  try { return new URL(url).origin; } catch (err) { return ebookAllowedParentOrigin(); }
+}
 function isStandaloneEbookBroker() { return ebookBrokerSetting('EBOOK_STANDALONE_MODE', 'false').toLowerCase() === 'true'; }
 const ALLOWED_BOOK_EXTENSIONS = ['epub', 'pdf', 'mobi', 'azw', 'azw3', 'prc', 'txt', 'cbz', 'cbr'];
 
@@ -325,9 +343,9 @@ function pairingOutput(output, p) {
   return output;
 }
 
-function embeddedCodePage(code, label, singleUse, messageType, nonce) {
+function embeddedCodePage(code, label, singleUse, messageType, nonce, parentOrigin) {
   const bridge = messageType
-    ? '<script>(function(){var payload=' + JSON.stringify({ type: messageType, code: code, nonce: nonce, expiresInSeconds: Math.round(TTL_MS / 1000) }) + ';var target=' + JSON.stringify(ebookAllowedParentOrigin()) + ';function send(){window.top.postMessage(payload,target)}[0,250,750,1500,3000,6000].forEach(function(delay){setTimeout(send,delay)})})();</script>'
+    ? '<script>(function(){var payload=' + JSON.stringify({ type: messageType, code: code, nonce: nonce, expiresInSeconds: Math.round(TTL_MS / 1000) }) + ';var target=' + JSON.stringify(parentOrigin || ebookAllowedParentOrigin()) + ';function send(){window.top.postMessage(payload,target)}[0,250,750,1500,3000,6000].forEach(function(delay){setTimeout(send,delay)})})();</script>'
     : '';
   return HtmlService.createHtmlOutput('<!doctype html><html lang="hu"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Párosítási kód</title>' +
     '<style>body{margin:0;padding:24px 12px;background:#fff;color:#111;font:16px Arial,sans-serif;text-align:center;overflow-wrap:anywhere}.code{font-size:36px;font-weight:bold;letter-spacing:.12em;margin:24px 0}</style></head><body>' +
@@ -417,7 +435,7 @@ function deleteReaderBookChunks(props, ownerKey, count) {
 function createReaderPairingManifestPage(p) {
   const nonce = String(p.nonce || '').trim().toLowerCase();
   const returnUrl = String(p.returnUrl || '').trim();
-  if (!/^[a-f0-9]{48}$/.test(nonce) || returnUrl !== ebookReaderReturnUrl()) return readerPairingError(p, 'Érvénytelen párosítás', 'A párosítási kérés hibás vagy nem a hivatalos Grapes olvasóoldalról érkezett.');
+  if (!/^[a-f0-9]{48}$/.test(nonce) || !isAllowedEbookReaderUrl(returnUrl)) return readerPairingError(p, 'Érvénytelen párosítás', 'A párosítási kérés hibás vagy nem a hivatalos Grapes olvasóoldalról érkezett.');
   let books;
   try { books = normalizeReaderBookRows(p.books); }
   catch (err) { return readerPairingError(p, 'Érvénytelen könyvlista', err.message); }
@@ -431,18 +449,18 @@ function createReaderPairingManifestPage(p) {
     cleanupExpiredRecords();
     code = createUniqueCode();
     const chunks = writeReaderBookChunks(props, code, books);
-    props.setProperty(READER_PAIR_PREFIX + code, JSON.stringify({ returnUrl: ebookReaderReturnUrl(), expiresAt: Date.now() + TTL_MS, bookChunks: chunks, omittedCount: omittedCount }));
+    props.setProperty(READER_PAIR_PREFIX + code, JSON.stringify({ returnUrl: returnUrl, expiresAt: Date.now() + TTL_MS, bookChunks: chunks, omittedCount: omittedCount }));
   } catch (err) {
     return readerPairingError(p, 'A párosítás nem sikerült', 'A kód létrehozása közben hiba történt. Kérj új kódot.');
   } finally { lock.releaseLock(); }
-  return embeddedCodePage(code, 'Írd be ezt a kódot az e-book olvasón:', true, 'grapes-reader-pairing-code', nonce);
+  return embeddedCodePage(code, 'Írd be ezt a kódot az e-book olvasón:', true, 'grapes-reader-pairing-code', nonce, ebookParentOriginForUrl(returnUrl));
 }
 
 function createTransferPage(p) {
   const fileId = String(p.fileId || '').trim();
   const returnUrl = String(p.returnUrl || '').trim();
   if (!fileId || !returnUrl) return HtmlService.createHtmlOutput('<h2>Hiányzó adatok</h2><p>A fileId és returnUrl kötelező.</p>');
-  if (returnUrl !== ebookAllowedReturnUrl()) {
+  if (!isAllowedEbookReturnUrl(returnUrl)) {
     return HtmlService.createHtmlOutput('<h2>Érvénytelen visszatérési cím</h2><p>Az átvitel csak a hivatalos Grapes oldalra térhet vissza.</p>');
   }
 
@@ -513,8 +531,8 @@ function createReaderPairingPage(p) {
   const markerId = String(p.markerId || '').trim();
   const nonce = String(p.nonce || '').trim().toLowerCase();
   const returnUrl = String(p.returnUrl || '').trim();
-  if (!markerId || !/^[a-f0-9]{48}$/.test(nonce) || returnUrl !== ebookReaderReturnUrl()) {
-    return readerMessagePage('Érvénytelen párosítás', 'A párosítási kérés hibás vagy nem a hivatalos Grapes olvasóoldalról érkezett.');
+  if (!markerId || !/^[a-f0-9]{48}$/.test(nonce) || !isAllowedEbookReaderUrl(returnUrl)) {
+    return readerMessagePage('Érvénytelen párosítás', 'A párosítási kérés hibás vagy nem engedélyezett olvasóoldalról érkezett.');
   }
 
   let marker;
@@ -608,6 +626,7 @@ function pairReader(p) {
       const bookChunks = currentRecord.bookChunks ? writeReaderBookChunks(props, token, books) : 0;
       props.setProperty(READER_TOKEN_PREFIX + token, JSON.stringify({
         folderId: record.folderId,
+        returnUrl: record.returnUrl || ebookReaderReturnUrl(),
         bookChunks: bookChunks,
         omittedCount: Math.max(0, Number(currentRecord.omittedCount) || 0),
         createdAt: Date.now(),
@@ -618,11 +637,11 @@ function pairReader(p) {
     }
   } finally { lock.releaseLock(); }
 
-  return readerPairingCompletePage(token);
+  return readerPairingCompletePage(token, record.returnUrl || ebookReaderReturnUrl());
 }
 
-function readerPairingCompletePage(token) {
-  const landing = ebookReaderReturnUrl() + '?reader-token=' + encodeURIComponent(token);
+function readerPairingCompletePage(token, readerUrl) {
+  const landing = (readerUrl || ebookReaderReturnUrl()) + '?reader-token=' + encodeURIComponent(token);
   return HtmlService.createHtmlOutput(
     '<!doctype html><html><head><meta http-equiv="refresh" content="1;url=' + escapeHtml(landing) + '"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>Párosítás kész</title>' +
@@ -687,7 +706,7 @@ function readerLibraryPage(p) {
   if (!items) items = '<li class="empty">Még nincs e-olvasóra megosztott könyv.</li>';
 
   const refreshUrl = base + '?action=reader&token=' + encodeURIComponent(token);
-  const savedReaderUrl = ebookReaderReturnUrl() + '?reader-token=' + encodeURIComponent(token);
+  const savedReaderUrl = (record.returnUrl || ebookReaderReturnUrl()) + '?reader-token=' + encodeURIComponent(token);
   const revokeUrl = base + '?action=revoke-reader&token=' + encodeURIComponent(token);
   return HtmlService.createHtmlOutput(
     '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Grapes E-book Könyvtár</title>' +
@@ -789,7 +808,7 @@ function revokeReaderPage(p) {
     if (raw) try { deleteReaderBookChunks(props, token, JSON.parse(raw).bookChunks); } catch (err) {}
     props.deleteProperty(READER_TOKEN_PREFIX + token);
   }
-  const landing = ebookReaderReturnUrl() + '?forget=1';
+  const landing = (record && record.returnUrl || ebookReaderReturnUrl()) + '?forget=1';
   return HtmlService.createHtmlOutput('<!doctype html><html><head><meta http-equiv="refresh" content="0;url=' + escapeHtml(landing) + '"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leválasztva</title></head><body><p>Az e-olvasó leválasztva.</p><p><a href="' + escapeHtml(landing) + '">Vissza az olvasóoldalra</a></p></body></html>');
 }
 
