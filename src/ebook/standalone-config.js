@@ -18,7 +18,7 @@ globalThis.__EBOOK_CONFIG__ = {
   epubWriteEnabled: (env.VITE_EBOOK_STANDALONE_EPUB_WRITE_ENABLED ?? env.VITE_EBOOK_EPUB_WRITE_ENABLED) === 'true',
   // Use the existing library folder so books remain visible in both apps.
   folderName: env.VITE_EBOOK_STANDALONE_DRIVE_FOLDER || 'Grapes E-book Library',
-  appReturnUrl: env.VITE_EBOOK_STANDALONE_RETURN_URL || appBase,
+  appReturnUrl: env.VITE_EBOOK_STANDALONE_RETURN_URL || new URL('ebook.html', appBase).toString(),
   readerPageUrl: env.VITE_EBOOK_STANDALONE_READER_URL || new URL('ebook-reader-standalone.html', appBase).toString(),
   // Keep app-local state isolated even while Google credentials and Drive
   // resources are shared with Grapes.
