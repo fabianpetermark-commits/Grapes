@@ -69,7 +69,7 @@ try {
   assert.ok(state.rootOverflow <= 1, `Vízszintes túlcsordulás: ${JSON.stringify(state)}`)
   assert.match(state.status, /Drive nincs konfigurálva/)
   await page.goto('http://127.0.0.1:4175/Grapes/ebook-reader-standalone.html', { waitUntil: 'domcontentloaded', timeout: 20000 })
-  await page.locator('#pair-form').waitFor({ state: 'visible', timeout: 20000 })
+  await page.locator('#pair-start').waitFor({ state: 'visible', timeout: 20000 })
   await page.waitForTimeout(1000)
   const readerState = await page.evaluate(() => ({
     title: document.querySelector('h1')?.textContent,
