@@ -73,14 +73,14 @@ try {
   await page.waitForTimeout(1000)
   const readerState = await page.evaluate(() => ({
     title: document.querySelector('h1')?.textContent,
-    disabled: document.querySelector('#pair-submit')?.disabled,
+    pairHref: document.querySelector('#pair-start')?.getAttribute('href'),
     storageKeys: Object.keys(localStorage),
     status: document.querySelector('#reader-status')?.textContent || '',
     scripts: performance.getEntriesByType('resource').map(item => item.name).filter(name => name.includes('ebook-reader-standalone.js') || name.includes('standalone-config.js')),
   }))
   assert.equal(readerState.title, 'Önálló E-book olvasó')
-  assert.equal(readerState.disabled, true, JSON.stringify(readerState))
-  assert.match(readerState.status, /nincs beállítva az önálló átviteli broker/, JSON.stringify(readerState))
+  assert.equal(readerState.pairHref, '#', JSON.stringify(readerState))
+  assert.match(readerState.status, /nincs beállítva az átviteli broker/, JSON.stringify(readerState))
   assert.ok(readerState.scripts.length >= 1, JSON.stringify(readerState))
   assert.ok(!readerState.storageKeys.some(key => key.startsWith('grapes-')))
   await page.waitForTimeout(300)
