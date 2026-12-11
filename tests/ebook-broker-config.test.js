@@ -17,7 +17,7 @@ test('standalone broker uses isolated Script Properties and blocks unrelated end
   for (const key of ['EBOOK_FOLDER_NAME','EBOOK_ALLOWED_RETURN_URL','EBOOK_ALLOWED_PARENT_ORIGIN','EBOOK_READER_RETURN_URL','EBOOK_STANDALONE_MODE']) {
     assert.ok(source.includes(key), `Missing broker setting ${key}`)
   }
-  assert.match(source, /isStandaloneEbookBroker\(\) && !\['health', 'create', 'download', 'create-reader-pairing', 'pair-reader', 'reader', 'revoke-reader'\]\.includes\(action\)/)
+  assert.match(source, /isStandaloneEbookBroker\(\) && !\['health', 'create', 'download', 'create-reader-pairing', 'start-reader-pairing', 'reader-pair-status', 'approve-reader-pairing', 'pair-reader', 'reader', 'revoke-reader'\]\.includes\(action\)/)
   assert.match(source, /isStandaloneEbookBroker\(\) && !\['create-reader-pairing', 'approve-reader-pairing'\]\.includes\(p\.action\)/)
 })
 
