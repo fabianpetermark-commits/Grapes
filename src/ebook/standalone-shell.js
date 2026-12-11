@@ -20,13 +20,14 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
   const toolbar = root.querySelector('#ebook-toolbar')
   const hero = manager?.querySelector('.ebook-library__hero')
   const status = manager?.querySelector('#ebook-status')
+  const quickAdd = manager?.querySelector('.ebook-library__quick-add')
   const grid = manager?.querySelector('.ebook-library__grid')
   const libraryPanel = grid?.querySelector(':scope > section[aria-labelledby="ebook-list-title"]')
   const readerPanel = manager?.querySelector('#ebook-reader-aside')
   const metadataPanel = manager?.querySelector('#ebook-metadata-panel')
   const receiverPanel = manager?.querySelector('#ebook-receiver-panel')
 
-  if (!manager || !hero || !libraryPanel || !readerPanel || !metadataPanel || !receiverPanel) {
+  if (!manager || !hero || !status || !quickAdd || !libraryPanel || !readerPanel || !metadataPanel || !receiverPanel) {
     throw new Error('Az E-Library DOM-szerződése hiányos; a közös navigáció nem indítható el.')
   }
 
@@ -51,7 +52,7 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
   const headings = {
     library: ['Saját könyvtár', 'Könyvtár'],
     share: ['Könyvek megosztása', 'Válaszd ki a könyvet, amelyet QR-kóddal vagy átvételi kóddal szeretnél továbbítani.'],
-    reader: ['Olvasó és átvétel', 'Könyvek átvétele párosítási kóddal, illetve támogatott asztali böngészőben USB-s szinkronizálás.'],
+    reader: ['Olvasó és átvétel', 'Könyvek átvétele párosítási kóddal.'],
     tools: ['Beállítások', 'Az alkalmazás beállításai.'],
   }
   const routeIntro = document.createElement('div')
@@ -61,9 +62,11 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
   routeIntro.append(routeTitle, routeDescription)
 
   const place = (node, route) => { if (node) views.get(route).append(node) }
-  hero?.remove()
-  status?.remove()
-  manager.querySelector('.ebook-library__quick-add')?.remove()
+  place(hero, 'library')
+  place(status, 'library')
+  place(quickAdd, 'library')
+  quickAdd.querySelector('.ebook-library__quick-group--usb')?.remove()
+  readerPanel.querySelector('.ebook-library__reader-sync')?.remove()
   place(libraryPanel, 'library')
   place(metadataPanel, 'library')
   place(receiverPanel, 'reader')
@@ -100,14 +103,6 @@ export function mountEbookStandaloneShell({ root = document.querySelector('#eboo
     }
     if (nextRoute === 'reader') {
       receiverPanel.hidden = false
-      const isAndroid = root.classList.contains('ebook-library--android')
-      const sync = readerPanel.querySelector('.ebook-library__reader-sync')
-      if (sync) sync.hidden = isAndroid
-      const support = readerPanel.querySelector('#ebook-reader-support')
-      if (support && isAndroid) {
-        support.hidden = false
-        support.textContent = 'Az USB-s könyvtárszinkron Android WebView alatt nem támogatott. Használd a párosítási kódos átvételt.'
-      }
     }
     if (nextRoute === 'library') {
       const editor = manager.dataset.ebookMode === 'organizer'
