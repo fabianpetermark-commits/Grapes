@@ -305,6 +305,17 @@ function handleReaderPairingMessage(event) {
     frame.removeAttribute('srcdoc')
     return
   }
+  if (event.data?.type === 'grapes-reader-pairing-approved') {
+    window.clearTimeout?.(readerPairMessageTimer)
+    readerPairMessageTimer = null
+    readerPairNonce = ''
+    setReaderPairStatus('A párosítás sikeres. Az olvasó megkapta a könyvtárlistát.', 'success')
+    frame.hidden = true
+    frame.removeAttribute('src')
+    frame.removeAttribute('srcdoc')
+    setStatus('Az olvasó párosítása sikerült.', 'success')
+    return
+  }
   const code = String(event.data?.code || '').trim().toUpperCase()
   if (event.data?.type !== 'grapes-reader-pairing-code' || !/^[A-Z0-9]{6}$/.test(code)) return
   const input = $('#ebook-reader-pair-value')
@@ -1846,9 +1857,11 @@ async function approveReaderPairing(pairingId) {
     const omittedCount = Math.max(0, currentBooks.length - shareableBooks.length)
     await shareReaderBooks(shareableBooks)
     setReaderLibraryEnabled(true)
+    readerPairNonce = createReaderNonce()
     postPairingFrame('#ebook-reader-pair-code', buildBrokerUrl({}), {
       action: 'approve-reader-pairing',
       pairingId: id,
+      nonce: readerPairNonce,
       returnUrl: APP_RETURN_URL,
       books: JSON.stringify(shareableBooks.map((book) => [book.id, book.name, Number(book.size) || 0, libraryAddedAt(book)])),
       omittedCount: String(omittedCount),
@@ -1856,7 +1869,8 @@ async function approveReaderPairing(pairingId) {
     const nextUrl = new URL(window.location.href)
     nextUrl.searchParams.delete('ebook-pair')
     window.history.replaceState({}, '', nextUrl.toString())
-    setStatus(`A párosítás jóváhagyása elküldve. ${shareableBooks.length} könyv kerül az olvasóra.${omittedCount ? ` ${omittedCount} könyv kimaradt.` : ''}`, omittedCount ? 'warning' : 'success')
+    setReaderPairStatus('A párosítás jóváhagyása elküldve. Várakozás az olvasó visszajelzésére…')
+    setStatus('A párosítás jóváhagyása elküldve; az olvasó frissítése folyamatban.', 'success')
   } catch (error) {
     pendingReaderPairingId = id
     setStatus(`A párosítás nem sikerült: ${error.message}`, 'error')
