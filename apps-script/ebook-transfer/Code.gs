@@ -628,6 +628,7 @@ function approveReaderPairingPage(p) {
         record.status = 'paired';
     record.pairedToken = token;
     record.pairedAt = Date.now();
+    record.expiresAt = Date.now() + READER_TOKEN_TTL_MS;
     record.omittedCount = omittedCount;
     props.setProperty(key, JSON.stringify(record));
   } catch (err) {
@@ -776,6 +777,7 @@ function readerLibraryPage(p) {
 
   const createdAt = Number(record.createdAt || 0);
   if (!createdAt || Date.now() - createdAt > READER_TOKEN_TTL_MS || (record.expiresAt && Date.now() >= Number(record.expiresAt))) {
+    deleteReaderBookChunks(props, token, record.bookChunks);
     props.deleteProperty(key);
     return readerExpiredPage(undefined, undefined, record.returnUrl);
   }
