@@ -595,6 +595,13 @@ function readerPairStatusPage(p) {
   return HtmlService.createHtmlOutput('<!doctype html><html><head><meta http-equiv="refresh" content="3"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Párosítás folyamatban</title></head><body><p>Várakozás a telefonos jóváhagyásra…</p></body></html>');
 }
 
+function readerPairingApprovedPage(p) {
+  const nonce = String((p && p.nonce) || '').trim().toLowerCase();
+  if (!/^[a-f0-9]{48}$/.test(nonce)) return readerMessagePage('Párosítás kész', 'Az olvasó párosítása sikerült.');
+  const payload = JSON.stringify({ type: 'grapes-reader-pairing-approved', nonce: nonce });
+  return HtmlService.createHtmlOutput('<!doctype html><html><body><p>A párosítás sikerült.</p><script>(function(){var payload=' + payload + ';var target=' + JSON.stringify(ebookParentOriginForUrl(p && p.returnUrl)) + ';function send(){window.top.postMessage(payload,target)}[0,250,750,1500,3000].forEach(function(delay){setTimeout(send,delay)})})();<\\/script></body></html>');
+}
+
 function approveReaderPairingPage(p) {
   const pairingId = String(p.pairingId || '').trim().toUpperCase();
   const returnUrl = String(p.returnUrl || '').trim();
@@ -634,7 +641,7 @@ function approveReaderPairingPage(p) {
   } catch (err) {
     return readerPairingError(p, 'A párosítás nem sikerült', 'A könyvtár átadása közben hiba történt. Próbáld újra.');
   } finally { lock.releaseLock(); }
-  return HtmlService.createHtmlOutput('<!doctype html><html lang="hu"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Párosítás kész</title></head><body><h1>Párosítás kész</h1><p>Az olvasó most megkapja a könyvtárlistát. Visszatérhetsz az E-book alkalmazásba.</p></body></html>');
+  return readerPairingApprovedPage(p);
 }
 
 function createReaderPairingPage(p) {
