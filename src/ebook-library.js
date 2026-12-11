@@ -72,6 +72,8 @@ let cachedAccount = ''
 let readerPairMessageTimer = null
 let readerPairExpiryTimer = null
 let readerPairNonce = ''
+let pendingReaderPairingId = ''
+let readerPairApprovalRunning = false
 let pickerLoadPromise = null
 let pickerPending = false
 const $ = (selector) => document.querySelector(selector)
@@ -336,6 +338,11 @@ function renderDriveConnection() {
 function handleTransferLink() {
   const params = new URLSearchParams(window.location.search)
   const code = (params.get('ebook-pair') || '').trim().toUpperCase()
+  if (/^[A-F0-9]{64}$/.test(code)) {
+    pendingReaderPairingId = code
+    approveReaderPairing(code)
+    return
+  }
   if (!params.has('ebook-reader') && !/^[A-Z0-9]{6}$/.test(code)) return
   const panel = $('#ebook-receiver-panel'); if (!panel) return
   const validCode = /^[A-Z0-9]{6}$/.test(code)
@@ -1810,6 +1817,51 @@ async function shareReaderBooks(books) {
     await Promise.all(books.slice(index, index + 10).map((book) => ensurePublicRead(book.id)))
   }
 }
+async function approveReaderPairing(pairingId) {
+  const id = String(pairingId || '').trim().toUpperCase()
+  if (!/^[A-F0-9]{64}$/.test(id) || readerPairApprovalRunning) return
+  if (!TRANSFER_BROKER_URL) return setStatus('Az E-book Transfer broker nincs konfigurálva.', 'error')
+  if (!accessTokenAvailable()) {
+    pendingReaderPairingId = id
+    setStatus('A QR-kód beolvasása sikerült. Csatlakoztasd a Google Drive-ot a párosítás jóváhagyásához.', 'warning')
+    return
+  }
+  const accepted = await confirm({
+    title: 'E-olvasó párosítása',
+    message: 'Engedélyezed, hogy ez az olvasó hozzáférjen a Drive-könyvtárad megosztható könyveihez? A párosítás legfeljebb 30 napig lesz érvényes.',
+    confirmLabel: 'Párosítás engedélyezése',
+    cancelLabel: 'Mégse',
+  })
+  if (!accepted) {
+    pendingReaderPairingId = ''
+    setStatus('A párosítást megszakítottad.', 'warning')
+    return
+  }
+  readerPairApprovalRunning = true
+  pendingReaderPairingId = ''
+  try {
+    setStatus('A Drive-könyvtár előkészítése az olvasóhoz…')
+    const { books } = await getReaderLibraryBooks()
+    const shareableBooks = books.filter((book) => book.isAppAuthorized !== false)
+    const omittedCount = Math.max(0, currentBooks.length - shareableBooks.length)
+    await shareReaderBooks(shareableBooks)
+    setReaderLibraryEnabled(true)
+    postPairingFrame('#ebook-reader-pair-code', buildBrokerUrl({}), {
+      action: 'approve-reader-pairing',
+      pairingId: id,
+      returnUrl: APP_RETURN_URL,
+      books: JSON.stringify(shareableBooks.map((book) => [book.id, book.name, Number(book.size) || 0, libraryAddedAt(book)])),
+      omittedCount: String(omittedCount),
+    })
+    const nextUrl = new URL(window.location.href)
+    nextUrl.searchParams.delete('ebook-pair')
+    window.history.replaceState({}, '', nextUrl.toString())
+    setStatus(`A párosítás jóváhagyása elküldve. ${shareableBooks.length} könyv kerül az olvasóra.${omittedCount ? ` ${omittedCount} könyv kimaradt.` : ''}`, omittedCount ? 'warning' : 'success')
+  } catch (error) {
+    pendingReaderPairingId = id
+    setStatus(`A párosítás nem sikerült: ${error.message}`, 'error')
+  } finally { readerPairApprovalRunning = false }
+}
 async function createReaderPairing() {
   if (!accessTokenAvailable()) return setStatus('Előbb csatlakoztasd a Google Drive-ot.', 'error')
   if (!TRANSFER_BROKER_URL) return setStatus('Az E-book Transfer broker nincs konfigurálva.', 'error')
@@ -2002,7 +2054,10 @@ export function initEbookLibrary() {
     return
   }
   initialized=true
-  onDriveChange(renderDriveConnection)
+  onDriveChange((connected) => {
+    renderDriveConnection()
+    if (connected && pendingReaderPairingId) approveReaderPairing(pendingReaderPairingId)
+  })
   $('#ebook-reader-pair-btn')?.addEventListener('click', createReaderPairing)
   $('#ebook-reader-pair-value')?.addEventListener('click', (event) => event.currentTarget.select())
   $('#ebook-drive-connect')?.addEventListener('click',connectDrive)
