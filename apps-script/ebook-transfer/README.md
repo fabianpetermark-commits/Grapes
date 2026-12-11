@@ -113,9 +113,10 @@ Vite variables, commits, issues, or chat.
 
 ## Reader-initiated QR pairing
 
-The reader starts pairing from its existing reader URL. The broker displays a QR
-code containing a short-lived, single-use pairing URL. Scanning it opens the
-standalone E-book app on the phone. The signed-in user explicitly approves
+The reader starts pairing from its existing reader URL. The broker returns a
+short-lived, single-use pairing URL and the reader renders its QR code locally
+in the browser (the pairing secret is not sent to a third-party QR service).
+Scanning it opens the standalone E-book app on the phone. The signed-in user explicitly approves
 sharing the Drive library; Google OAuth remains required only for Drive access,
 not for reader identity. The broker then gives the reader a separate persistent
 device token. The QR pairing request expires after five minutes, and the device
