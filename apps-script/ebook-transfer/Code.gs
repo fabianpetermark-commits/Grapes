@@ -543,8 +543,9 @@ function createReaderPairingId() {
 function startReaderPairingPage(p) {
   const returnUrl = String(p.returnUrl || '').trim();
   const readerUrl = String(p.readerUrl || '').trim();
-  if (!isAllowedEbookReturnUrl(returnUrl) || !isAllowedEbookReaderUrl(readerUrl)) {
-    return readerMessagePage('Érvénytelen párosítás', 'Az olvasó vagy az alkalmazás címe nincs engedélyezve.', readerUrl || ebookReaderReturnUrl());
+  const nonce = String(p.nonce || '').trim().toLowerCase();
+  if (!isAllowedEbookReturnUrl(returnUrl) || !isAllowedEbookReaderUrl(readerUrl) || !/^[a-f0-9]{48}$/.test(nonce)) {
+    return readerPairingError(p, 'Érvénytelen párosítás', 'Az olvasó vagy az alkalmazás címe nincs engedélyezve.');
   }
   const props = PropertiesService.getScriptProperties();
   const lock = LockService.getScriptLock();
@@ -564,15 +565,16 @@ function startReaderPairingPage(p) {
 
   const appUrl = new URL(returnUrl);
   appUrl.searchParams.set('ebook-pair', pairingId);
-  const qrUrl = 'https://quickchart.io/qr?text=' + encodeURIComponent(appUrl.toString()) + '&size=320';
   const statusUrl = ScriptApp.getService().getUrl() + '?action=reader-pair-status&id=' + encodeURIComponent(pairingId) + '&embed=1';
-  return HtmlService.createHtmlOutput(
-    '<!doctype html><html lang="hu"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>E-olvasó párosítása</title>' +
-    '<style>body{font-family:Arial,sans-serif;max-width:620px;margin:0 auto;padding:24px 18px;text-align:center;color:#111}.card{border:1px solid #bbb;border-radius:12px;padding:20px}img{display:block;width:min(320px,100%);height:auto;margin:18px auto}.muted{color:#555;font-size:14px}</style></head><body>' +
-    '<main class="card"><h1>E-olvasó párosítása</h1><p>Olvasd be ezt a QR-kódot a telefon E-book alkalmazásával.</p><img src="' + qrUrl + '" alt="Párosítási QR-kód"><p>A párosítás jóváhagyása a telefonon történik.</p><p class="muted">A QR-kód 5 percig érvényes és egyszer használható.</p></main>' +
-    '<iframe title="Párosítás állapota" src="' + escapeHtml(statusUrl) + '" style="width:0;height:0;border:0" aria-hidden="true"></iframe>' +
-    '</body></html>'
-  );
+  const payload = JSON.stringify({
+    type: 'grapes-reader-pairing-started',
+    nonce: nonce,
+    pairingId: pairingId,
+    qrUrl: appUrl.toString(),
+    statusUrl: statusUrl,
+    expiresInSeconds: Math.round(READER_PAIRING_TTL_MS / 1000)
+  });
+  return HtmlService.createHtmlOutput('<!doctype html><html><body><script>(function(){var payload=' + payload + ';var target=' + JSON.stringify(ebookParentOriginForUrl(readerUrl)) + ';function send(){window.top.postMessage(payload,target)}[0,250,750,1500,3000].forEach(function(delay){setTimeout(send,delay)})})();</scr' + 'ipt></body></html>');
 }
 
 function readerPairStatusPage(p) {
