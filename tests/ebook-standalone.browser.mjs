@@ -62,7 +62,7 @@ try {
     status: document.querySelector('#ebook-status')?.textContent || '',
   }))
   assert.equal(state.namespace, 'ebook-standalone-v1')
-  assert.equal(state.folder, 'Standalone E-book Library')
+  assert.equal(state.folder, 'Grapes E-book Library')
   assert.equal(state.viewKey, 'ebook-standalone-view-v1')
   assert.equal(state.mode, 'library')
   assert.deepEqual(state.scripts, [])
