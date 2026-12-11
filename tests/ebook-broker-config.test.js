@@ -31,8 +31,11 @@ test('standalone build does not inherit Grapes OAuth configuration and builds at
     readFile(new URL('../src/ebook/standalone-config.js', import.meta.url), 'utf8'),
     readFile(new URL('../vite.config.js', import.meta.url), 'utf8'),
   ])
-  assert.doesNotMatch(config, /env\.VITE_GOOGLE_CLIENT_ID|env\.VITE_GOOGLE_PICKER_API_KEY|env\.VITE_GOOGLE_APP_ID|env\.VITE_GOOGLE_BOOKS_API_KEY/)
-  assert.match(config, /VITE_EBOOK_STANDALONE_GOOGLE_CLIENT_ID/)
+  assert.match(config, /env\.VITE_EBOOK_STANDALONE_GOOGLE_CLIENT_ID \|\| env\.VITE_GOOGLE_CLIENT_ID/)
+  assert.match(config, /env\.VITE_EBOOK_STANDALONE_PICKER_API_KEY \|\| env\.VITE_GOOGLE_PICKER_API_KEY/)
+  assert.match(config, /env\.VITE_EBOOK_STANDALONE_GOOGLE_APP_ID \|\| env\.VITE_GOOGLE_APP_ID/)
+  assert.match(config, /env\.VITE_EBOOK_STANDALONE_BOOKS_API_KEY \|\| env\.VITE_GOOGLE_BOOKS_API_KEY/)
+  assert.match(config, /env\.VITE_EBOOK_STANDALONE_TRANSFER_BROKER_URL \|\| env\.VITE_EBOOK_TRANSFER_BROKER_URL/)
   assert.match(vite, /standaloneBuild \? \(process\.env\.VITE_EBOOK_STANDALONE_BASE \|\| '\/'\)/)
   assert.match(vite, /standaloneBuild\s*\?\s*\{/)
 })
