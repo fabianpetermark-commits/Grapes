@@ -18,7 +18,7 @@ test('standalone broker uses isolated Script Properties and blocks unrelated end
     assert.ok(source.includes(key), `Missing broker setting ${key}`)
   }
   assert.match(source, /isStandaloneEbookBroker\(\) && !\['health', 'create', 'download', 'create-reader-pairing', 'start-reader-pairing', 'reader-pair-status', 'approve-reader-pairing', 'pair-reader', 'reader', 'revoke-reader'\]\.includes\(action\)/)
-  assert.match(source, /isStandaloneEbookBroker\(\) && !\['create-reader-pairing', 'approve-reader-pairing'\]\.includes\(p\.action\)/)
+  assert.match(source, /isStandaloneEbookBroker\(\) && !\['create-reader-pairing', 'start-reader-pairing', 'approve-reader-pairing'\]\.includes\(p\.action\)/)
 })
 
 test('shared broker validates explicit app allowlists and derives the iframe origin from the validated return URL', () => {
