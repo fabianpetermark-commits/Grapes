@@ -76,7 +76,7 @@ Apps Script project:
 - `EBOOK_ALLOWED_RETURN_URLS`: comma- or newline-separated exact app return URLs.
   Include the existing Grapes URL
   `https://fabianpetermark-commits.github.io/Grapes/` and the final standalone
-  app URL (for example `https://YOUR-STANDALONE-HOST/`).
+  app URL (for example `https://YOUR-STANDALONE-HOST/ebook.html`).
 - `EBOOK_ALLOWED_READER_URLS`: comma- or newline-separated exact reader URLs.
   Include the existing Grapes reader URL
   `https://fabianpetermark-commits.github.io/Grapes/ebook-reader.html` and the
@@ -109,3 +109,14 @@ to the existing Apps Script project and deploy a new version of its existing
 web-app deployment. Preserve its deployment ID and access settings. Do not put
 Apps Script owner credentials, OAuth secrets, access tokens, or clasp JSON in
 Vite variables, commits, issues, or chat.
+
+
+## Reader-initiated QR pairing
+
+The reader starts pairing from its existing reader URL. The broker displays a QR
+code containing a short-lived, single-use pairing URL. Scanning it opens the
+standalone E-book app on the phone. The signed-in user explicitly approves
+sharing the Drive library; Google OAuth remains required only for Drive access,
+not for reader identity. The broker then gives the reader a separate persistent
+device token. The QR pairing request expires after five minutes, and the device
+token expires after 30 days or can be revoked manually from the reader.
