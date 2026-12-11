@@ -74,7 +74,7 @@ function doGet(e) {
   if (action === 'download') return resolveTransfer(p);
   if (action === 'create-reader-pairing') return pairingOutput(createReaderPairingPage(p), p);
   if (action === 'start-reader-pairing') return startReaderPairingPage(p);
-  if (action === 'reader-pair-status') return readerPairStatusPage(p);
+  if (action === 'reader-pair-status') return pairingOutput(readerPairStatusPage(p), p);
   if (action === 'pair-reader') return pairReader(p);
   if (action === 'reader') return readerLibraryPage(p);
   if (action === 'revoke-reader') return revokeReaderPage(p);
@@ -565,7 +565,7 @@ function startReaderPairingPage(p) {
   const appUrl = new URL(returnUrl);
   appUrl.searchParams.set('ebook-pair', pairingId);
   const qrUrl = 'https://quickchart.io/qr?text=' + encodeURIComponent(appUrl.toString()) + '&size=320';
-  const statusUrl = ScriptApp.getService().getUrl() + '?action=reader-pair-status&id=' + encodeURIComponent(pairingId);
+  const statusUrl = ScriptApp.getService().getUrl() + '?action=reader-pair-status&id=' + encodeURIComponent(pairingId) + '&embed=1';
   return HtmlService.createHtmlOutput(
     '<!doctype html><html lang="hu"><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>E-olvasó párosítása</title>' +
     '<style>body{font-family:Arial,sans-serif;max-width:620px;margin:0 auto;padding:24px 18px;text-align:center;color:#111}.card{border:1px solid #bbb;border-radius:12px;padding:20px}img{display:block;width:min(320px,100%);height:auto;margin:18px auto}.muted{color:#555;font-size:14px}</style></head><body>' +
