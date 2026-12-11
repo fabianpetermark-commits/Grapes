@@ -446,6 +446,26 @@
   .ebook-library--android .ebook-library__reader-sync { padding: 15px; }
 }
 
+/* Standalone shell: keep the receiver inside its route so hidden routes cannot overlay navigation. */
+.ebook-library .ebook-shell-view[data-ebook-route="reader"] .ebook-library__receiver {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: block;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+.ebook-library .ebook-shell-view[data-ebook-route="reader"] .ebook-library__receiver[hidden] {
+  display: none !important;
+}
+.ebook-library .ebook-shell-view[data-ebook-route="reader"] .ebook-library__receiver .ebook-library__transfer-card {
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  text-align: left;
+}
+
 /* Android E-Library: the reader receiver is an in-app screen, not a modal. */
 .ebook-library--android .ebook-library__receiver {
   position: static;
