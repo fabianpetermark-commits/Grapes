@@ -67,7 +67,7 @@ test('standalone reader initiates pairing at the broker and returns to the stand
 
 test('phone app recognizes a scanned pairing token and requires Drive approval', async () => {
   const app = await readFile(new URL('../src/ebook-library.js', import.meta.url), 'utf8')
-  assert.match(app, /\^\[A-F0-9\]\{64\}\$/.test('') ? /x/ : /\^\[A-F0-9\]\{64\}\$/)
+  assert.match(app, /\^\[A-F0-9\]\{64\}\$/)
   assert.match(app, /approve-reader-pairing/)
   assert.match(app, /Párosítás engedélyezése/)
   assert.match(app, /pendingReaderPairingId/)
