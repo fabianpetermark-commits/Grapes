@@ -8,20 +8,25 @@
   <style>
     body{margin:0;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:18px;line-height:1.45}
     .wrap{max-width:620px;margin:0 auto;padding:24px 18px}
-    h1{font-size:28px;margin:0 0 10px}.muted{color:#555}.card{border:1px solid #888;padding:20px;margin-top:24px}
+    h1{font-size:28px;margin:0 0 10px}.muted{color:#555}.card{border:1px solid #888;padding:20px;margin-top:24px;text-align:center}
+    #pair-qr{display:block;width:min(320px,100%);height:auto;margin:18px auto}
     a{display:block;box-sizing:border-box;width:100%;margin-top:12px;padding:13px;border:1px solid #111;background:#111;color:#fff;text-align:center;text-decoration:none;font:inherit;font-weight:bold}
-    .small{font-size:14px;margin-top:22px}#reader-status{font-size:14px;color:#8a2525}
+    .small{font-size:14px;margin-top:22px}#reader-status{font-size:14px;color:#444}
+    .hidden-frame{position:absolute;width:1px;height:1px;border:0;opacity:0;pointer-events:none}
   </style>
 </head>
 <body>
   <main class="wrap">
     <h1>Önálló E-book olvasó</h1>
-    <p class="muted">Az olvasó automatikusan megjeleníti a párosítási QR-kódot. Olvasd be a telefon E-book alkalmazásával.</p>
+    <p class="muted">Olvasd be a QR-kódot a telefon E-book alkalmazásával a könyvtár párosításához.</p>
     <p id="reader-status" role="status" aria-live="polite"></p>
     <section class="card">
-      <a id="pair-start" href="#">Párosítás indítása QR-kóddal</a>
+      <canvas id="pair-qr" width="320" height="320" aria-label="E-olvasó párosítási QR-kód" hidden></canvas>
+      <a id="pair-start" href="#">QR-kód újragenerálása</a>
     </section>
     <p class="small">A QR-kód egyszer használható és 5 percig érvényes. A sikeres párosítás ezen az olvasón 30 napig marad érvényben, vagy kézi leválasztásig.</p>
+    <iframe id="pair-request-frame" class="hidden-frame" title="Párosítás indítása"></iframe>
+    <iframe id="pair-status-frame" class="hidden-frame" title="Párosítás állapota"></iframe>
   </main>
   <script type="module" src="./src/ebook-reader-standalone.js"></script>
 </body>
