@@ -8,7 +8,7 @@ test('broker retains exact Grapes defaults when standalone properties are absent
   assert.match(source, /DEFAULT_EBOOK_FOLDER_NAME = 'Grapes E-book Library'/)
   assert.match(source, /DEFAULT_EBOOK_RETURN_URL = 'https:\/\/fabianpetermark-commits\.github\.io\/Grapes\/'/)
   assert.match(source, /DEFAULT_EBOOK_READER_URL = 'https:\/\/fabianpetermark-commits\.github\.io\/Grapes\/ebook-reader\.html'/)
-  assert.match(source, /ebookBrokerSetting\('EBOOK_ALLOWED_RETURN_URL', DEFAULT_EBOOK_RETURN_URL\)/)
+  assert.match(source, /ebookSettingList\('EBOOK_ALLOWED_RETURN_URLS', 'EBOOK_ALLOWED_RETURN_URL', DEFAULT_EBOOK_RETURN_URL\)/)
   assert.match(source, /ebookSettingList\('EBOOK_ALLOWED_RETURN_URLS', 'EBOOK_ALLOWED_RETURN_URL', DEFAULT_EBOOK_RETURN_URL\)/)
   assert.match(source, /ebookSettingList\('EBOOK_ALLOWED_READER_URLS', 'EBOOK_READER_RETURN_URL', DEFAULT_EBOOK_READER_URL\)/)
 })
