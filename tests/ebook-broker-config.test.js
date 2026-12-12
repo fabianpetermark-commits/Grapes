@@ -101,7 +101,7 @@ test('reader sharing records only permissions created by the broker and revokes 
   const chunks = context.writeReaderPermissionChunks(props, 'reader-token', created)
   assert.equal(chunks, 1)
   const stored = context.readReaderPermissionChunks(props, 'reader-token', chunks)
-  assert.deepEqual(JSON.parse(JSON.stringify(stored)), created)
+  assert.deepEqual(JSON.parse(JSON.stringify(stored)), JSON.parse(JSON.stringify(created)))
   assert.equal(context.revokeReaderTokenPermissions(props, 'reader-token', { permissionChunks: chunks }), true)
   assert.equal(deleted.length, 1)
   assert.match(deleted[0], /files\/new-file\/permissions\/created-by-broker$/)
