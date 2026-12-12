@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import vm from 'node:vm'
 
 const source = await readFile(new URL('../apps-script/ebook-transfer/Code.gs', import.meta.url), 'utf8')
 
@@ -63,4 +64,65 @@ test('reader starts pairing with a one-time QR token and phone approval creates 
   assert.match(source, /status: 'pending'/)
   assert.match(source, /record\.status === 'paired'/)
   assert.match(source, /record\.expiresAt = Date\.now\(\) \+ READER_TOKEN_TTL_MS|expiresAt: Date\.now\(\) \+ READER_TOKEN_TTL_MS/)
+})
+
+test('reader sharing records only permissions created by the broker and revokes exact IDs', () => {
+  const values = new Map()
+  const deleted = []
+  const props = {
+    getProperty: key => values.get(key) ?? null,
+    setProperty: (key, value) => values.set(key, value),
+    deleteProperty: key => values.delete(key),
+    getProperties: () => Object.fromEntries(values),
+  }
+  const responses = [
+    { code: 200, body: JSON.stringify({ permissions: [{ id: 'existing', type: 'anyone', role: 'reader' }] }) },
+    { code: 200, body: JSON.stringify({ permissions: [] }) },
+    { code: 200, body: JSON.stringify({ id: 'created-by-broker' }) },
+    { code: 204, body: '' },
+  ]
+  const context = vm.createContext({
+    PropertiesService: { getScriptProperties: () => props },
+    ScriptApp: { getOAuthToken: () => 'test-token' },
+    UrlFetchApp: {
+      fetch(url, options = {}) {
+        if (options.method === 'delete') deleted.push(url)
+        const next = responses.shift()
+        return { getResponseCode: () => next.code, getContentText: () => next.body }
+      },
+    },
+  })
+  vm.runInContext(source, context)
+  const created = context.ensureReaderBookSharing([
+    ['pre-existing-file', 'Existing.epub', 1, 0],
+    ['new-file', 'New.epub', 2, 0],
+  ])
+  assert.deepEqual(JSON.parse(JSON.stringify(created)), [{ fileId: 'new-file', permissionId: 'created-by-broker' }])
+  const chunks = context.writeReaderPermissionChunks(props, 'reader-token', created)
+  assert.equal(chunks, 1)
+  const stored = context.readReaderPermissionChunks(props, 'reader-token', chunks)
+  assert.deepEqual(JSON.parse(JSON.stringify(stored)), created)
+  assert.equal(context.revokeReaderTokenPermissions(props, 'reader-token', { permissionChunks: chunks }), true)
+  assert.equal(deleted.length, 1)
+  assert.match(deleted[0], /files\/new-file\/permissions\/created-by-broker$/)
+  assert.equal(values.has('ebook_reader_permissions_reader-token_0'), false)
+})
+
+test('reader sharing refuses cleanup when Drive does not confirm permission deletion', () => {
+  const context = vm.createContext({
+    ScriptApp: { getOAuthToken: () => 'test-token' },
+    UrlFetchApp: { fetch: () => ({ getResponseCode: () => 403, getContentText: () => 'forbidden' }) },
+  })
+  vm.runInContext(source, context)
+  assert.equal(context.revokeReaderBookPermissions([{ fileId: 'book', permissionId: 'app-created' }]), false)
+})
+
+test('reader cleanup stores and deletes only broker-created permission records', () => {
+  assert.match(source, /function ensureReaderBookSharing\(books\)/)
+  assert.match(source, /permission\.type === 'anyone' && permission\.role === 'reader'/)
+  assert.match(source, /function writeReaderPermissionChunks\(props, ownerKey, permissions\)/)
+  assert.match(source, /function revokeReaderTokenPermissions\(props, token, record\)/)
+  assert.match(source, /function revokeReaderPage\(p\)/)
+  assert.match(source, /!revokeReaderTokenPermissions\(props, ownerKey, record\)/)
+  assert.match(source, /permissionChunks: permissionChunks/)
 })
