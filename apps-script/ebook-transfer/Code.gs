@@ -1102,7 +1102,11 @@ function cleanupExpiredRecords() {
         }
         props.deleteProperty(key);
       }
-    } catch (err) { props.deleteProperty(key); }
+    } catch (err) {
+      // Keep reader-token records when permission cleanup cannot be verified.
+      // Losing the record would orphan an app-created public link.
+      if (key.indexOf(READER_TOKEN_PREFIX) !== 0) props.deleteProperty(key);
+    }
   });
 }
 
