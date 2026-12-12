@@ -1778,14 +1778,22 @@ async function getReaderLibraryBooks() {
   return { folderId, books: [...new Map(books.map((file) => [file.id, file])).values()].filter((file) => isShareableBook(file.name)) }
 }
 async function ensurePublicRead(fileId) {
-  try {
-    await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'anyone', role: 'reader', allowFileDiscovery: false }),
-    })
-  } catch (error) {
-    if (!String(error.message || '').toLowerCase().includes('already')) throw error
+  const endpoint = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions`
+  const existing = await (await platformDriveRequest(`${endpoint}?fields=permissions(id,type,role,allowFileDiscovery)`)).json()
+  if ((existing.permissions || []).some((permission) => permission.type === 'anyone' && permission.role === 'reader')) return null
+  const response = await platformDriveRequest(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'anyone', role: 'reader', allowFileDiscovery: false }),
+  })
+  const permission = await response.json()
+  if (!permission.id) throw new Error('A Drive nem adott vissza jogosultságazonosítót.')
+  return { fileId, permissionId: permission.id }
+}
+async function revokeReaderPermissions(permissions) {
+  for (const permission of permissions || []) {
+    if (!permission?.fileId || !permission?.permissionId) continue
+    await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(permission.fileId)}/permissions/${encodeURIComponent(permission.permissionId)}`, { method: 'DELETE' })
   }
 }
 async function createReaderMarker(folderId) {
@@ -1824,9 +1832,12 @@ async function createReaderMarker(folderId) {
   return { markerId: (await response.json()).id, nonce }
 }
 async function shareReaderBooks(books) {
+  const created = []
   for (let index = 0; index < books.length; index += 10) {
-    await Promise.all(books.slice(index, index + 10).map((book) => ensurePublicRead(book.id)))
+    const batch = await Promise.all(books.slice(index, index + 10).map((book) => ensurePublicRead(book.id)))
+    created.push(...batch.filter(Boolean))
   }
+  return created
 }
 async function approveReaderPairing(pairingId) {
   const id = String(pairingId || '').trim().toUpperCase()
@@ -1855,7 +1866,7 @@ async function approveReaderPairing(pairingId) {
     const { books } = await getReaderLibraryBooks()
     const shareableBooks = books.filter((book) => book.isAppAuthorized !== false)
     const omittedCount = Math.max(0, currentBooks.length - shareableBooks.length)
-    await shareReaderBooks(shareableBooks)
+    const createdPermissions = await shareReaderBooks(shareableBooks)
     setReaderLibraryEnabled(true)
     readerPairNonce = createReaderNonce()
     postPairingFrame('#ebook-reader-pair-code', buildBrokerUrl({}), {
@@ -1864,6 +1875,7 @@ async function approveReaderPairing(pairingId) {
       nonce: readerPairNonce,
       returnUrl: APP_RETURN_URL,
       books: JSON.stringify(shareableBooks.map((book) => [book.id, book.name, Number(book.size) || 0, libraryAddedAt(book)])),
+      permissions: JSON.stringify(createdPermissions),
       omittedCount: String(omittedCount),
     })
     const nextUrl = new URL(window.location.href)
@@ -1894,19 +1906,18 @@ async function createReaderPairing() {
 
     readerPairNonce = createReaderNonce()
     const brokerUrl = buildBrokerUrl({})
+    setReaderPairStatus('A könyvek jogosultságainak ellenőrzése…')
+    const createdPermissions = await shareReaderBooks(shareableBooks)
     postPairingFrame('#ebook-reader-pair-code', brokerUrl, {
       action: 'create-reader-pairing',
       nonce: readerPairNonce,
       returnUrl: READER_PAGE_URL,
       books: JSON.stringify(shareableBooks.map((book) => [book.id, book.name, Number(book.size) || 0, libraryAddedAt(book)])),
+      permissions: JSON.stringify(createdPermissions),
       omittedCount: String(omittedCount),
     })
     setReaderPairStatus('Párosítási kód kérése…')
-    shareReaderBooks(shareableBooks).then(() => {
-      setStatus(`${shareableBooks.length} könyv előkészítve az e-olvasóhoz.${omittedCount ? ` ${omittedCount} könyv a mappa, formátum vagy hozzáférés miatt kimaradt.` : ''}`, omittedCount ? 'warning' : 'success')
-    }).catch((error) => {
-      setStatus(`A kód elkészült, de néhány könyv megosztása nem sikerült. ${error.message}`, 'error')
-    })
+    setStatus(`${shareableBooks.length} könyv előkészítve az e-olvasóhoz.${omittedCount ? ` ${omittedCount} könyv a mappa, formátum vagy hozzáférés miatt kimaradt.` : ''}`, omittedCount ? 'warning' : 'success')
     readerPairMessageTimer = window.setTimeout?.(() => {
       const input = $('#ebook-reader-pair-value')
       if (!input?.value) {
