@@ -708,6 +708,7 @@ function approveReaderPairingPage(p) {
   const key = READER_PAIR_PREFIX + pairingId;
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
+  let createdPermissions = [];
   try {
     const raw = props.getProperty(key);
     if (!raw) return readerPairingError(p, 'Lejárt párosítás', 'A QR-kód már nem érvényes. Indíts új párosítást az olvasón.');
@@ -715,7 +716,7 @@ function approveReaderPairingPage(p) {
     if (Date.now() >= Number(record.expiresAt || 0) || record.status !== 'pending' || record.returnUrl !== returnUrl) {
       return readerPairingError(p, 'Érvénytelen párosítás', 'A QR-kód lejárt, már felhasználták, vagy másik alkalmazáshoz tartozik.');
     }
-    const createdPermissions = ensureReaderBookSharing(books);
+    createdPermissions = ensureReaderBookSharing(books);
     const token = createReaderToken();
     const tokenChunks = writeReaderBookChunks(props, token, books);
     const permissionChunks = writeReaderPermissionChunks(props, token, createdPermissions);
@@ -734,6 +735,7 @@ function approveReaderPairingPage(p) {
     record.omittedCount = omittedCount;
     props.setProperty(key, JSON.stringify(record));
   } catch (err) {
+    if (createdPermissions.length) revokeReaderBookPermissions(createdPermissions);
     return readerPairingError(p, 'A párosítás nem sikerült', 'A könyvtár átadása közben hiba történt. Próbáld újra.');
   } finally { lock.releaseLock(); }
   return readerPairingApprovedPage(p);
@@ -992,7 +994,9 @@ function scanReaderFolderRecursive(folder, state) {
 
     try {
       if (file.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) {
-        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        state.skippedCount++;
+        if (state.skippedNames.length < 8) state.skippedNames.push(name);
+        continue;
       }
       let updatedAt = 0;
       try { updatedAt = file.getLastUpdated().getTime(); } catch (err) {}
