@@ -121,3 +121,29 @@ sharing the Drive library; Google OAuth remains required only for Drive access,
 not for reader identity. The broker then gives the reader a separate persistent
 device token. The QR pairing request expires after five minutes, and the device
 token expires after 30 days or can be revoked manually from the reader.
+
+
+## Reader Drive permission cleanup
+
+Reader sharing is performed by the Apps Script broker, not by the phone. This
+lets the broker record the exact permission IDs returned by Drive rather than
+trusting permission IDs supplied by a browser. It never uses a broad
+`setSharing(PRIVATE)` operation.
+
+Before sharing a book, the broker checks its existing permissions. If an
+`anyone` reader permission already exists, it is reused and left untouched.
+Otherwise, the broker creates one and stores its exact permission ID with that
+reader's 30-day token. Manual device revocation and expired-token cleanup delete
+only those recorded permission IDs. Other existing permissions and pre-existing
+public links remain unchanged.
+
+A missing permission (Drive 404) counts as already cleaned. If Drive rejects a
+deletion, the broker retains the token/cleanup record and reports that cleanup
+did not complete, so it can be retried. The existing Apps Script manifest
+already requests the full Drive scope needed by the broker-side permissions API;
+no new Script Property or OAuth secret is required.
+
+Expired-token cleanup runs through the broker's existing maintenance/cleanup
+path. Opening an expired reader token also attempts cleanup. Deploy the updated
+broker source as a new version of the existing deployment only after reviewing
+and testing this change.

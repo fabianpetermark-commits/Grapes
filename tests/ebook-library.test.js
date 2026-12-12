@@ -1046,7 +1046,11 @@ test('POST reader pairing works across Google accounts and keeps the snapshot in
     HtmlService: { XFrameOptionsMode: { ALLOWALL: 'ALLOWALL' }, createHtmlOutput: html => ({ html, setXFrameOptionsMode() { return this } }) },
     PropertiesService: { getScriptProperties: () => props },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    ScriptApp: { getService: () => ({ getUrl: () => 'https://broker.example/exec' }) },
+    ScriptApp: { getService: () => ({ getUrl: () => 'https://broker.example/exec' }), getOAuthToken: () => 'test-token' },
+    UrlFetchApp: { fetch(_url, options = {}) {
+      if (options.method === 'post') return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'created-permission' }) };
+      return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ permissions: [] }) };
+    } },
   })
   vm.runInContext(brokerSource, c)
   c.createUniqueCode = () => 'ABC234'
@@ -1599,12 +1603,7 @@ test('paired reader syncs manually added private books from the Grapes Drive fol
     getId: () => 'manual-book',
     getSize: () => 1234,
     getSharingAccess: () => sharing,
-    setSharing(access, permission) {
-      assert.equal(access, 'public')
-      assert.equal(permission, 'view')
-      sharing = access
-      shared++
-    },
+    setSharing() { throw new Error('DriveApp.setSharing must not be used') },
   }
   const iterator = { used: false, hasNext() { return !this.used }, next() { this.used = true; return file } }
   const props = {
@@ -1622,7 +1621,11 @@ test('paired reader syncs manually added private books from the Grapes Drive fol
       getFolderById: () => ({ getId: () => 'folder', getFiles: () => iterator }),
       getFoldersByName: () => ({ hasNext: () => false }),
     },
-    ScriptApp: { getService: () => ({ getUrl: () => 'https://broker.example/exec' }) },
+    ScriptApp: { getService: () => ({ getUrl: () => 'https://broker.example/exec' }), getOAuthToken: () => 'test-token' },
+    UrlFetchApp: { fetch(_url, options = {}) {
+      if (options.method === 'post') { shared++; return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'legacy-created-permission' }) } }
+      return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ permissions: [] }) }
+    } },
   })
   vm.runInContext(brokerSource, c)
   const page = c.readerLibraryPage({ token })
@@ -1751,7 +1754,11 @@ test('reader-initiated QR pairing creates a separate 30-day device token after p
     },
     PropertiesService: { getScriptProperties: () => props },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    ScriptApp: { getService: () => ({ getUrl: () => 'https://broker.example/exec' }) },
+    ScriptApp: { getService: () => ({ getUrl: () => 'https://broker.example/exec' }), getOAuthToken: () => 'test-token' },
+    UrlFetchApp: { fetch(_url, options = {}) {
+      if (options.method === 'post') return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ id: 'created-permission' }) };
+      return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ permissions: [] }) };
+    } },
     Utilities: { getUuid: () => '00000000-0000-4000-8000-' + String(++uuid).padStart(12, '0') },
     console,
   })
