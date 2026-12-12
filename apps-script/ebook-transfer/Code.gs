@@ -6,6 +6,7 @@ const STORE_PREFIX = 'ebook_transfer_';
 const READER_PAIR_PREFIX = 'ebook_reader_pair_';
 const READER_TOKEN_PREFIX = 'ebook_reader_token_';
 const READER_BOOKS_PREFIX = 'ebook_reader_books_';
+const READER_PERMISSION_PREFIX = 'ebook_reader_permissions_';
 const READER_BOOK_CHUNK_MAX_BYTES = 7000;
 const READER_PAIRING_TTL_MS = 5 * 60 * 1000;
 const READER_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -437,6 +438,93 @@ function deleteReaderBookChunks(props, ownerKey, count) {
   for (let i = 0; i < Number(count || 0); i++) props.deleteProperty(READER_BOOKS_PREFIX + ownerKey + '_' + i);
 }
 
+function normalizeReaderPermissionRows(raw) {
+  let rows;
+  try { rows = JSON.parse(String(raw || '[]')); }
+  catch (err) { throw new Error('A megosztási jogosultságok listája nem olvasható.'); }
+  if (!Array.isArray(rows) || rows.length > 2000) throw new Error('A megosztási jogosultságok listája érvénytelen.');
+  return rows.filter(function (row) {
+    return row && /^[A-Za-z0-9_-]{1,200}$/.test(String(row.fileId || '')) &&
+      /^[A-Za-z0-9_-]{1,200}$/.test(String(row.permissionId || ''));
+  }).map(function (row) { return { fileId: String(row.fileId), permissionId: String(row.permissionId) }; });
+}
+
+function writeReaderPermissionChunks(props, ownerKey, permissions) {
+  const chunks = splitReaderBookPayload(JSON.stringify(permissions || []));
+  for (let i = 0; i < chunks.length; i++) props.setProperty(READER_PERMISSION_PREFIX + ownerKey + '_' + i, chunks[i]);
+  return chunks.length;
+}
+
+function readReaderPermissionChunks(props, ownerKey, count) {
+  let raw = '';
+  for (let i = 0; i < Number(count || 0); i++) raw += props.getProperty(READER_PERMISSION_PREFIX + ownerKey + '_' + i) || '';
+  return normalizeReaderPermissionRows(raw || '[]');
+}
+
+function deleteReaderPermissionChunks(props, ownerKey, count) {
+  for (let i = 0; i < Number(count || 0); i++) props.deleteProperty(READER_PERMISSION_PREFIX + ownerKey + '_' + i);
+}
+
+// Apps Script runs as the deployment owner. It creates and records only the
+// exact anyone-reader permissions it creates; pre-existing permissions remain untouched.
+function ensureReaderBookSharing(books) {
+  const created = [];
+  try {
+    (books || []).forEach(function (book) {
+      const fileId = String(book && book[0] || '').trim();
+      if (!/^[A-Za-z0-9_-]{1,200}$/.test(fileId)) return;
+      const base = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '/permissions';
+      const headers = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+      const listed = UrlFetchApp.fetch(base + '?fields=permissions(id,type,role,allowFileDiscovery)', { method: 'get', headers: headers, muteHttpExceptions: true });
+      const listCode = listed.getResponseCode();
+      if (listCode < 200 || listCode >= 300) throw new Error('A Drive-jogosultságok nem olvashatók (' + listCode + ').');
+      const permissions = JSON.parse(listed.getContentText() || '{}').permissions || [];
+      if (permissions.some(function (permission) { return permission.type === 'anyone' && permission.role === 'reader'; })) return;
+      const response = UrlFetchApp.fetch(base, {
+        method: 'post', contentType: 'application/json',
+        headers: headers,
+        payload: JSON.stringify({ type: 'anyone', role: 'reader', allowFileDiscovery: false }),
+        muteHttpExceptions: true
+      });
+      const code = response.getResponseCode();
+      if (code < 200 || code >= 300) throw new Error('A Drive-megosztás nem sikerült (' + code + ').');
+      const permission = JSON.parse(response.getContentText() || '{}');
+      if (!/^[A-Za-z0-9_-]{1,200}$/.test(String(permission.id || ''))) throw new Error('A Drive nem adott jogosultságazonosítót.');
+      created.push({ fileId: fileId, permissionId: permission.id });
+    });
+    return created;
+  } catch (err) {
+    revokeReaderBookPermissions(created);
+    throw err;
+  }
+}
+
+function revokeReaderBookPermissions(permissions) {
+  let success = true;
+  (permissions || []).forEach(function (permission) {
+    if (!permission || !/^[A-Za-z0-9_-]{1,200}$/.test(String(permission.fileId || '')) ||
+        !/^[A-Za-z0-9_-]{1,200}$/.test(String(permission.permissionId || ''))) return;
+    try {
+      const response = UrlFetchApp.fetch(
+        'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(permission.fileId) + '/permissions/' + encodeURIComponent(permission.permissionId),
+        { method: 'delete', headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true }
+      );
+      const code = response.getResponseCode();
+      if (!((code >= 200 && code < 300) || code === 404)) success = false;
+    } catch (err) { success = false; }
+  });
+  return success;
+}
+
+function revokeReaderTokenPermissions(props, token, record) {
+  const count = Number(record && record.permissionChunks || 0);
+  if (!count) return true;
+  const permissions = readReaderPermissionChunks(props, token, count);
+  if (!revokeReaderBookPermissions(permissions)) return false;
+  deleteReaderPermissionChunks(props, token, count);
+  return true;
+}
+
 function createReaderPairingManifestPage(p) {
   const nonce = String(p.nonce || '').trim().toLowerCase();
   const returnUrl = String(p.returnUrl || '').trim();
@@ -627,11 +715,14 @@ function approveReaderPairingPage(p) {
     if (Date.now() >= Number(record.expiresAt || 0) || record.status !== 'pending' || record.returnUrl !== returnUrl) {
       return readerPairingError(p, 'Érvénytelen párosítás', 'A QR-kód lejárt, már felhasználták, vagy másik alkalmazáshoz tartozik.');
     }
+    const createdPermissions = ensureReaderBookSharing(books);
     const token = createReaderToken();
     const tokenChunks = writeReaderBookChunks(props, token, books);
+    const permissionChunks = writeReaderPermissionChunks(props, token, createdPermissions);
     props.setProperty(READER_TOKEN_PREFIX + token, JSON.stringify({
       returnUrl: record.readerUrl || ebookReaderReturnUrl(),
       bookChunks: tokenChunks,
+      permissionChunks: permissionChunks,
       omittedCount: omittedCount,
       createdAt: Date.now(),
       expiresAt: Date.now() + READER_TOKEN_TTL_MS
@@ -740,15 +831,18 @@ function pairReader(p) {
       token = currentRecord.pairedToken;
     } else {
       const books = currentRecord.bookChunks ? readReaderBookChunks(props, code, currentRecord.bookChunks) : [];
+      const createdPermissions = ensureReaderBookSharing(books);
       token = createReaderToken();
       // A nulla könyves pillanatkép is valódi, új típusú párosítás. Ha ezt 0-val
       // jelölnénk, a readerLibraryPage régi Drive-mappás tokennek nézné, és egy
       // másik Google-fióknál elérhetetlen folderId-t próbálna megnyitni.
       const bookChunks = currentRecord.bookChunks ? writeReaderBookChunks(props, token, books) : 0;
+      const permissionChunks = writeReaderPermissionChunks(props, token, createdPermissions);
       props.setProperty(READER_TOKEN_PREFIX + token, JSON.stringify({
         folderId: record.folderId,
         returnUrl: record.returnUrl || ebookReaderReturnUrl(),
         bookChunks: bookChunks,
+        permissionChunks: permissionChunks,
         omittedCount: Math.max(0, Number(currentRecord.omittedCount) || 0),
         createdAt: Date.now(),
         lastSeenAt: Date.now()
@@ -788,6 +882,9 @@ function readerLibraryPage(p) {
 
   const createdAt = Number(record.createdAt || 0);
   if (!createdAt || Date.now() - createdAt > READER_TOKEN_TTL_MS || (record.expiresAt && Date.now() >= Number(record.expiresAt))) {
+    if (!revokeReaderTokenPermissions(props, token, record)) {
+      return readerMessagePage('A párosítás lejárt', 'A linkmegosztás visszavonása átmenetileg nem sikerült. Próbáld újra később.');
+    }
     deleteReaderBookChunks(props, token, record.bookChunks);
     props.deleteProperty(key);
     return readerExpiredPage(undefined, undefined, record.returnUrl);
@@ -926,7 +1023,18 @@ function revokeReaderPage(p) {
   if (/^[A-F0-9]{64}$/.test(token)) {
     const props = PropertiesService.getScriptProperties();
     const raw = props.getProperty(READER_TOKEN_PREFIX + token);
-    if (raw) try { const record = JSON.parse(raw); readerUrl = record.returnUrl || readerUrl; deleteReaderBookChunks(props, token, record.bookChunks); } catch (err) {}
+    if (raw) {
+      try {
+        const record = JSON.parse(raw);
+        readerUrl = record.returnUrl || readerUrl;
+        if (!revokeReaderTokenPermissions(props, token, record)) {
+          return readerMessagePage('A leválasztás nem teljes', 'A Drive-linkmegosztások visszavonása nem sikerült. A párosítás aktív maradt; próbáld újra később.');
+        }
+        deleteReaderBookChunks(props, token, record.bookChunks);
+      } catch (err) {
+        return readerMessagePage('A leválasztás nem teljes', 'A jogosultságok állapotát nem sikerült ellenőrizni. A párosítás aktív maradt.');
+      }
+    }
     props.deleteProperty(READER_TOKEN_PREFIX + token);
   }
   const landing = readerUrl + '?forget=1';
@@ -983,7 +1091,11 @@ function cleanupExpiredRecords() {
       if ((record.expiresAt !== undefined && Number(record.expiresAt) <= now) ||
           (key.indexOf(READER_TOKEN_PREFIX) === 0 && (Number(record.expiresAt || (Number(record.createdAt || 0) + READER_TOKEN_TTL_MS)) <= now))) {
         const ownerKey = key.indexOf(READER_PAIR_PREFIX) === 0 ? key.slice(READER_PAIR_PREFIX.length) : key.indexOf(READER_TOKEN_PREFIX) === 0 ? key.slice(READER_TOKEN_PREFIX.length) : '';
-        if (ownerKey) deleteReaderBookChunks(props, ownerKey, record.bookChunks);
+        if (key.indexOf(READER_TOKEN_PREFIX) === 0 && !revokeReaderTokenPermissions(props, ownerKey, record)) return;
+        if (ownerKey) {
+          deleteReaderBookChunks(props, ownerKey, record.bookChunks);
+          if (key.indexOf(READER_TOKEN_PREFIX) === 0) deleteReaderPermissionChunks(props, ownerKey, record.permissionChunks);
+        }
         props.deleteProperty(key);
       }
     } catch (err) { props.deleteProperty(key); }
