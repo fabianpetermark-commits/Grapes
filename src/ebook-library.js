@@ -1777,17 +1777,7 @@ async function getReaderLibraryBooks() {
   const books = (await Promise.all(folderIds.map(listLibraryTree))).flat()
   return { folderId, books: [...new Map(books.map((file) => [file.id, file])).values()].filter((file) => isShareableBook(file.name)) }
 }
-async function ensurePublicRead(fileId) {
-  try {
-    await platformDriveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'anyone', role: 'reader', allowFileDiscovery: false }),
-    })
-  } catch (error) {
-    if (!String(error.message || '').toLowerCase().includes('already')) throw error
-  }
-}
+
 async function createReaderMarker(folderId) {
   const nonce = createReaderNonce()
   const payload = JSON.stringify({
@@ -1823,11 +1813,7 @@ async function createReaderMarker(folderId) {
   })
   return { markerId: (await response.json()).id, nonce }
 }
-async function shareReaderBooks(books) {
-  for (let index = 0; index < books.length; index += 10) {
-    await Promise.all(books.slice(index, index + 10).map((book) => ensurePublicRead(book.id)))
-  }
-}
+
 async function approveReaderPairing(pairingId) {
   const id = String(pairingId || '').trim().toUpperCase()
   if (!/^[A-F0-9]{64}$/.test(id) || readerPairApprovalRunning) return
@@ -1901,11 +1887,7 @@ async function createReaderPairing() {
       omittedCount: String(omittedCount),
     })
     setReaderPairStatus('Párosítási kód kérése…')
-    shareReaderBooks(shareableBooks).then(() => {
-      setStatus(`${shareableBooks.length} könyv előkészítve az e-olvasóhoz.${omittedCount ? ` ${omittedCount} könyv a mappa, formátum vagy hozzáférés miatt kimaradt.` : ''}`, omittedCount ? 'warning' : 'success')
-    }).catch((error) => {
-      setStatus(`A kód elkészült, de néhány könyv megosztása nem sikerült. ${error.message}`, 'error')
-    })
+    setStatus(`${shareableBooks.length} könyv átadása az e-olvasónak előkészítve.${omittedCount ? ` ${omittedCount} könyv a mappa, formátum vagy hozzáférés miatt kimaradt.` : ''}`, omittedCount ? 'warning' : 'success')
     readerPairMessageTimer = window.setTimeout?.(() => {
       const input = $('#ebook-reader-pair-value')
       if (!input?.value) {
