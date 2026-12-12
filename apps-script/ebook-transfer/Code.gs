@@ -910,6 +910,11 @@ function readerLibraryPage(p) {
     // Régi párosításoknál megmarad a dinamikus Drive-mappa beolvasása.
     const folders = getReaderLibraryFolders(folder);
     scan = scanReaderLibraryFolders(folders);
+    if (scan.createdPermissions && scan.createdPermissions.length) {
+      const previous = readReaderPermissionChunks(props, token, record.permissionChunks);
+      record.permissionChunks = writeReaderPermissionChunks(props, token, previous.concat(scan.createdPermissions));
+      props.setProperty(key, JSON.stringify(record));
+    }
   }
   const books = scan.books;
   books.sort(function (a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
@@ -961,6 +966,7 @@ function getReaderLibraryFolders(primaryFolder) {
 function scanReaderLibraryFolders(rootFolders) {
   const state = {
     books: [],
+    createdPermissions: [],
     seenFolderIds: {},
     seenFileIds: {},
     skippedCount: 0,
@@ -994,9 +1000,14 @@ function scanReaderFolderRecursive(folder, state) {
 
     try {
       if (file.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) {
-        state.skippedCount++;
-        if (state.skippedNames.length < 8) state.skippedNames.push(name);
-        continue;
+        try {
+          const created = ensureReaderBookSharing([[fileId, name, file.getSize(), 0]]);
+          state.createdPermissions = (state.createdPermissions || []).concat(created);
+        } catch (err) {
+          state.skippedCount++;
+          if (state.skippedNames.length < 8) state.skippedNames.push(name);
+          continue;
+        }
       }
       let updatedAt = 0;
       try { updatedAt = file.getLastUpdated().getTime(); } catch (err) {}
